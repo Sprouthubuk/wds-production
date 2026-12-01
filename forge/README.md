@@ -239,8 +239,9 @@ FILESYSTEM_DISK=local
 
 MAIL_MAILER=resend                       # section 7, Email (Resend)
 RESEND_API_KEY=<from Resend, sending access>
-MAIL_FROM_ADDRESS=noreply@wdscompetitions.co.uk
+MAIL_FROM_ADDRESS=hello@wdscompetitions.co.uk   # or unset: the default
 MAIL_FROM_NAME="WDS Competitions"
+# MAIL_REPLY_TO_ADDRESS: unset (Reply-To is CONTACT_EMAIL, sales@wdsoriginals.com).
 # CONTACT_EMAIL: unset on production and staging (defaults to sales@wdsoriginals.com).
 # ENQUIRY_EMAIL: unset on production (enquiries go to CONTACT_EMAIL); a developer address on staging.
 
@@ -468,14 +469,16 @@ Customer email (order confirmations with ticket numbers, postal entries, passwor
 the Verity alerts go through **Resend** (`MAIL_MAILER=resend`, package `resend/resend-php`). Every email
 has a plain-text part and the company footer; links open the website (`FRONTEND_URL`).
 
-**Set up:** `wdscompetitions.co.uk` is verified in Resend, and email is sent from `noreply@wdscompetitions.co.uk`
-(staging already sends from it: password, order and refund emails deliver).
+**Set up:** `wdscompetitions.co.uk` is verified in Resend. Every email is sent from `hello@wdscompetitions.co.uk`
+(the website asks customers to add it to their contacts), Reply-To `sales@wdsoriginals.com`. Only contact form
+enquiries, which go to staff, are sent from `noreply@` with Reply-To the customer.
 
 | Forge → Site → Environment | Production | Staging |
 |---|---|---|
 | `MAIL_MAILER` | `resend` | `resend` |
 | `RESEND_API_KEY` | set (its own key) | set (its own key) |
-| `MAIL_FROM_ADDRESS` | `noreply@wdscompetitions.co.uk` | `noreply@wdscompetitions.co.uk` |
+| `MAIL_FROM_ADDRESS` | `hello@wdscompetitions.co.uk` (or unset) | `hello@wdscompetitions.co.uk` (or unset) |
+| `MAIL_REPLY_TO_ADDRESS` | **leave unset** (= `CONTACT_EMAIL`) | **leave unset** |
 | `MAIL_FROM_NAME` | `"WDS Competitions"` | `"WDS Competitions"` |
 | `CONTACT_EMAIL` | **leave unset** (defaults to `sales@wdsoriginals.com`) | **leave unset** |
 | `ENQUIRY_EMAIL` | **leave unset** (enquiries go to `CONTACT_EMAIL`) | a developer address |
@@ -483,8 +486,8 @@ has a plain-text part and the company footer; links open the website (`FRONTEND_
 Never put the API key in git, chat or tickets.
 
 - `CONTACT_EMAIL` (`config('wds.contact_email')`) is the public contact address shown on the site, in policies
-  and in every email footer. Every email has Reply-To set to it, so customer replies reach it and not the
-  no-reply sender. It's the same on staging, so staging shows the real address.
+  and in every email footer. Every email has Reply-To set to it (unless `MAIL_REPLY_TO_ADDRESS` is set),
+  so customer replies reach it. It's the same on staging, so staging shows the real address.
 - `ENQUIRY_EMAIL` (`config('wds.enquiry_email')`) is only where contact form enquiry emails are delivered; it's
   never shown to customers. Unset, enquiries go to `CONTACT_EMAIL`. On staging it points at a developer, so test
   enquiries don't reach sales@.

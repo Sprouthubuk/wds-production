@@ -15,6 +15,7 @@ const left = Math.max(0, c.totalTickets - c.ticketsSold);
 const pct = percentSold(c.ticketsSold, c.totalTickets);
 const cd = c.drawAt ? countdownParts(c.drawAt) : null;
 const here = `/competitions/${c.slug}`;
+import { JUNK_HINT } from '../lib/junk-hint';
 ---
 <div class="free" data-free-entry data-id={c.id}>
   <div class="odds-strip">
@@ -56,6 +57,7 @@ const here = `/competitions/${c.slug}`;
     <div class="state">
       <strong>Confirm your email to enter</strong>
       <span class="small muted">We emailed a link to {me.email}. Open it, then come back to this page.</span>
+      <span class="small muted" data-junk-hint>{JUNK_HINT}</span>
       <button type="button" class="btn btn--outline" data-resend>Send the link again</button>
       <p class="small" data-resend-msg role="status" hidden></p>
     </div>

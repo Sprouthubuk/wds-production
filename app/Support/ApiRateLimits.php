@@ -23,6 +23,8 @@ class ApiRateLimits
         RateLimiter::for('basket', fn (Request $r) => Limit::perMinute(60)->by(self::visitor($r)));
         RateLimiter::for('checkout', fn (Request $r) => Limit::perMinute(60)->by(self::visitor($r)));
 
+        // One-click unsubscribe (List-Unsubscribe-Post) is sent by mail providers' servers, many people per IP.
+        RateLimiter::for('unsubscribe', fn (Request $r) => Limit::perMinute(600)->by('ip:'.$r->ip()));
         RateLimiter::for('forms', fn (Request $r) => Limit::perMinute(10)->by(self::visitor($r)));
         RateLimiter::for('free-entry', fn (Request $r) => Limit::perMinute(10)->by(self::visitor($r)));
         RateLimiter::for('draw-lookup', fn (Request $r) => Limit::perMinute(60)->by(self::visitor($r)));

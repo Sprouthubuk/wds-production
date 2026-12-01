@@ -5,6 +5,7 @@
  * it's one click with the account's address. Several can sit on one page.
  */
 import { CONSENT_LINE } from '../lib/coming-soon';
+import { JUNK_HINT } from '../lib/junk-hint';
 interface Props { id: string; label?: string; competitionId?: number; source?: string; signedInAs?: string | null; consent?: boolean }
 const { id, label = 'Get first access', competitionId, source = 'home', signedInAs = null, consent = true } = Astro.props;
 ---
@@ -20,6 +21,7 @@ const { id, label = 'Get first access', competitionId, source = 'home', signedIn
   <button class="btn" type="submit">{label}</button>
   {consent ? <p class="small muted signup-consent">{CONSENT_LINE}</p> : null}
   <p class="small" data-signup-msg role="status" aria-live="polite" hidden></p>
+  <p class="small muted" data-junk-hint hidden>{JUNK_HINT}</p>
 </form>
 
 <style>
@@ -50,6 +52,7 @@ const { id, label = 'Get first access', competitionId, source = 'home', signedIn
           ? (data.message ?? "You're on the list. We'll email you the moment entries open.")
           : (data.message ?? 'Something went wrong, please try again.');
         if (res.ok) form.reset();
+        form.querySelector<HTMLElement>('[data-junk-hint]')!.hidden = !res.ok;
       } catch {
         msg.textContent = 'Something went wrong, please try again.';
       }

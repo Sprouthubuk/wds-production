@@ -39,7 +39,6 @@ class LatePaymentRefunded extends Mailable implements ShouldQueue
                 'amount' => '£'.number_format($this->order->total_pence / 100, 2),
                 'explanation' => self::MESSAGE,
                 'timescale' => RefundCopy::TIMESCALE,
-                'competitionsUrl' => rtrim(config('raffle.frontend_url'), '/').'/competitions',
                 'settings' => SettingsPayload::get(),
             ],
         );

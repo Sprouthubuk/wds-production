@@ -70,7 +70,7 @@ class LaunchAlertsTest extends TestCase
         $this->assertNotNull($rows[0]->consent_at);
         $this->assertSame(['home', 'competition'], $rows->pluck('source')->all());
         Mail::assertQueued(LaunchAlertConfirmation::class, 2);
-        Mail::assertQueued(LaunchAlertConfirmation::class, fn ($m) => $m->hasFrom('noreply@wdscompetitions.co.uk') && $m->hasTo('fan@example.com'));
+        Mail::assertQueued(LaunchAlertConfirmation::class, fn ($m) => $m->hasTo('fan@example.com'));
 
         $this->postJson('/api/newsletter', [])->assertStatus(422);
     }
@@ -138,7 +138,7 @@ class LaunchAlertsTest extends TestCase
             $headers = $m->headers()->text;
             $html = $m->render();
 
-            return $m->hasTo('fan@example.com') && $m->hasFrom('noreply@wdscompetitions.co.uk')
+            return $m->hasTo('fan@example.com')
                 && str_contains($headers['List-Unsubscribe'], "/api/launch-alerts/unsubscribe/{$sub->unsubscribe_token}")
                 && $headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click'
                 && str_contains($html, '1 in 495') && str_contains($html, "/unsubscribe/{$sub->unsubscribe_token}");

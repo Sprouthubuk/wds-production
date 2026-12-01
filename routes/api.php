@@ -31,10 +31,10 @@ Route::middleware('throttle:sign-in')->group(function () {
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
 });
+Route::post('/launch-alerts/unsubscribe/{token}', [EngagementController::class, 'unsubscribe'])->middleware('throttle:unsubscribe');
 Route::middleware('throttle:forms')->group(function () {
     Route::post('/newsletter', [EngagementController::class, 'newsletter']);
     Route::post('/contact', [EngagementController::class, 'contact']);
-    Route::post('/launch-alerts/unsubscribe/{token}', [EngagementController::class, 'unsubscribe']);
 });
 
 // The basket's price and availability check: per line, the price and whether it can be entered now
