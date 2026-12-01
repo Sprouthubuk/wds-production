@@ -45,7 +45,7 @@ The real domain isn't pointed yet (`docs/dns-cutover.md`).
 | Domain verified (DKIM) | **PASS** | `resend._domainkey.wdscompetitions.co.uk` publishes Resend's DKIM key; `send.` points at Resend's return path. |
 | DMARC record | **PASS (weak)** | `_dmarc` = `v=DMARC1; p=none`: present, but no `rua`, so no reports. Add `rua` at cutover (dns-cutover.md), move to `p=quarantine` once reports look clean. |
 | Production's own `RESEND_API_KEY` | CAN'T VERIFY | Resend → API keys: a key named for production, used nowhere else. Forge → API → Environment. |
-| `MAIL_FROM_ADDRESS=noreply@wdscompetitions.co.uk`, `MAIL_FROM_NAME="WDS Competitions"` | CAN'T VERIFY | Forge → API → Environment; then `php8.5 artisan wds:mail-test <you>` prints the sender. Check SPF, DKIM and DMARC **pass** in "show original". |
+| `MAIL_FROM_ADDRESS=hello@wdscompetitions.co.uk`, `MAIL_FROM_NAME="WDS Competitions"` | CAN'T VERIFY | Forge → API → Environment; then `php8.5 artisan wds:mail-test <you>` prints the sender. Check SPF, DKIM and DMARC **pass** in "show original". |
 | Launch alert sending | CAN'T VERIFY | After deploy: Admin → Launch alerts → Send test (to yourself). Check the Unsubscribe link and that Gmail shows its own "Unsubscribe" button (one-click header). |
 | `LAUNCH_ALERTS_PER_SECOND` | n/a | Leave unset (2/second) unless Resend's plan limit differs. |
 

@@ -110,9 +110,17 @@ return [
     |
     */
 
+    // Every email, marketing included, is sent from this one address, so customers can add it to their contacts
+    // (the website tells them to: web/src/lib/junk-hint.ts). MAIL_FROM_ADDRESS / MAIL_FROM_NAME override it.
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => env('MAIL_FROM_ADDRESS', 'hello@wdscompetitions.co.uk'),
+        'name' => env('MAIL_FROM_NAME', 'WDS Competitions'),
+    ],
+
+    // Replies to any email go here. Only a contact form enquiry (to staff) sets its own: the customer.
+    'reply_to' => [
+        'address' => env('MAIL_REPLY_TO_ADDRESS', env('CONTACT_EMAIL', 'sales@wdsoriginals.com')),
+        'name' => env('MAIL_FROM_NAME', 'WDS Competitions'),
     ],
 
 ];

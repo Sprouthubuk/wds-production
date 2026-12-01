@@ -28,6 +28,7 @@ const ticketsHeld = live.reduce((n, e) => n + e.online.length + e.postal.length,
 const next = [...live].sort((a, b) => Date.parse(a.drawAt) - Date.parse(b.drawAt))[0];
 const tabs = [['overview', 'Overview'], ['entries', 'My entries'], ['orders', 'Orders'], ['wallet', 'Wallet'], ['details', 'My details'], ['verify', 'Winner ID'], ['limits', 'Responsible play']];
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+import { JUNK_HINT } from '../lib/junk-hint';
 ---
 <Layout title="My account">
   <section class="page-hero">
@@ -40,7 +41,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day
   {Astro.url.searchParams.get('email') === 'link-invalid' ? <div class="container"><p class="alert" style="margin-top: 24px" role="status">That link is for an email address this account no longer uses. Ask for a new link below.</p></div> : null}
   {!me.emailVerified ? (
     <div class="container"><div class="alert" style="margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between" data-verify-email>
-      <span>Please confirm your email address ({me.email}). You need it confirmed to enter free competitions.</span>
+      <span>Please confirm your email address ({me.email}). You need it confirmed to enter free competitions. <span class="small" data-junk-hint>{JUNK_HINT}</span></span>
       <button type="button" class="btn btn--outline" data-verify-resend>Send the link again</button>
     </div></div>
   ) : null}

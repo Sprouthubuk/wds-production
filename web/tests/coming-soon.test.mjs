@@ -1,5 +1,6 @@
 // Coming soon: the card, the competition page and the home page show the badge, the countdown to opening,
 // the odds, tickets and price, and "Notify me when it's live" in place of Enter / Add to basket. Run: npm test (after a build).
+// Dates are in 2099 (1 December is a Tuesday then too): a fixed date in the past would turn this into a launched site.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -10,14 +11,14 @@ const COMP = {
   id: 9, slug: 'bmw-e46-330ci-clubsport', title: 'BMW E46 330Ci Clubsport', strapline: 'Estoril Blue', category: 'cars', badge: 'Main event', status: 'coming_soon',
   images: [{ src: '/images/e46-clubsport-34.jpg', alt: 'BMW' }], description: ['A Clubsport.'], specs: [],
   ticketPrice: 14.95, totalTickets: 750, ticketsSold: 0, maxPerPerson: null, bundles: [{ qty: 3, price: 40 }, { qty: 10, price: 125 }],
-  opensAt: '2026-12-01T09:00:00+00:00', notOpenYet: "BMW E46 330Ci Clubsport isn't open yet: entries open Tuesday 1 December 2026, 9:00am (UK time).",
-  closesAt: '2026-12-24T19:00:00+00:00', postalClosesAt: '2026-12-22T19:00:00+00:00', postalClosesAtCustom: null,
-  drawAt: '2026-12-24T19:30:00+00:00', postalEntryEnabled: true, eventSalesEnabled: false, cashAlternative: 5000, buildVideoUrl: null,
+  opensAt: '2099-12-01T09:00:00+00:00', notOpenYet: "BMW E46 330Ci Clubsport isn't open yet: entries open Tuesday 1 December 2099, 9:00am (UK time).",
+  closesAt: '2099-12-24T19:00:00+00:00', postalClosesAt: '2099-12-22T19:00:00+00:00', postalClosesAtCustom: null,
+  drawAt: '2099-12-24T19:30:00+00:00', postalEntryEnabled: true, eventSalesEnabled: false, cashAlternative: 5000, buildVideoUrl: null,
   verityRef: 'VTY-SOON01', drawMethod: 'physical', postponement: null,
 };
 
 const ADMIN = { id: 1, firstName: 'Jo', lastName: 'Admin', email: 'jo@example.com', isAdmin: true, isStaff: true };
-const EARLY = 'Entries open Tuesday 1 December 2026, 9:00am (UK time). Envelopes received before then are counted once entries open.';
+const EARLY = 'Entries open Tuesday 1 December 2099, 9:00am (UK time). Envelopes received before then are counted once entries open.';
 
 const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 let api, site, base;
@@ -26,7 +27,7 @@ before(async () => {
     const path = req.url.split('?')[0];
     if (path === '/api/me') return (req.headers.authorization ?? '') === 'Bearer admin' ? send(res, 200, { data: ADMIN }) : send(res, 401, { message: 'Unauthenticated.' });
     if (path === '/api/admin/postal/competitions') return send(res, 200, { data: [COMP] });
-    if (path === '/api/admin/postal') return send(res, 200, { data: [{ id: 1, competition: COMP.title, name: 'Sam Lee', email: 'sam@example.com', receivedOn: '2026-11-20', receivedAt: '2026-11-20T09:15:00+00:00', status: 'held', reason: null, ticket: null }] });
+    if (path === '/api/admin/postal') return send(res, 200, { data: [{ id: 1, competition: COMP.title, name: 'Sam Lee', email: 'sam@example.com', receivedOn: '2099-11-20', receivedAt: '2099-11-20T09:15:00+00:00', status: 'held', reason: null, ticket: null }] });
     if (path === '/api/competitions') return send(res, 200, { data: [COMP] });
     if (path === `/api/competitions/${COMP.slug}`) return send(res, 200, { data: COMP });
     if (path === '/api/upcoming') return send(res, 200, { data: null });
@@ -57,14 +58,14 @@ test('the competition page: badge, countdown, odds, prices and Notify me instead
   const html = await page(`/competitions/${COMP.slug}`);
   assert.ok(html.includes('Coming soon'), 'badge');
   assert.ok(html.includes('Entries open in'), 'countdown');
-  assert.ok(html.includes('data-countdown="2026-12-01T09:00:00+00:00"'), 'counts to opensAt');
+  assert.ok(html.includes('data-countdown="2099-12-01T09:00:00+00:00"'), 'counts to opensAt');
   assert.ok(html.includes('1 in 750'), 'odds');
   assert.ok(html.includes('£14.95') && html.includes('£40<') && html.includes('£125<'), 'price and bundles');
   assert.ok(html.includes("Notify me when it&#39;s live") || html.includes("Notify me when it's live"), 'notify button');
   assert.ok(html.includes('Email me when WDS Competitions launch. Unsubscribe anytime.'), 'consent line');
   assert.ok(html.includes(`data-competition="${COMP.id}"`), 'the sign-up is for this competition');
   assert.ok(!html.includes('data-entry-panel'), 'no entry panel / Add to basket');
-  assert.ok(html.includes('Tuesday 1 December 2026, 9:00am'), 'opening time in UK time');
+  assert.ok(html.includes('Tuesday 1 December 2099, 9:00am'), 'opening time in UK time');
 });
 
 test('the home page: Launching 1st December, site-wide sign-up, and a coming-soon card with odds', async () => {
@@ -95,13 +96,13 @@ test('postal entry before opening: the competition page and the Free Postal Entr
   assert.ok(comp.includes(EARLY), 'competition page wording');
   const postal = await page('/free-postal-entry');
   assert.ok(postal.includes('BMW E46 330Ci Clubsport: must be received by'), 'its deadline is listed while coming soon');
-  assert.ok(postal.includes('Tuesday 22 December 2026, 7:00pm'), 'the postal deadline');
+  assert.ok(postal.includes('Tuesday 22 December 2099, 7:00pm'), 'the postal deadline');
   assert.ok(postal.includes(EARLY), 'Free Postal Entry page wording');
 });
 
 test('admin postal logging: a coming-soon competition can be chosen and the hint says the entry is held', async () => {
   const html = await page('/admin/postal', 'wds_admin=admin');
   assert.ok(html.includes('BMW E46 330Ci Clubsport (coming soon)'), 'offered, marked coming soon');
-  assert.ok(html.includes('this entry is held and gets its ticket number when entries open (Tuesday 1 December 2026, 9:00am)'), 'the hint');
+  assert.ok(html.includes('this entry is held and gets its ticket number when entries open (Tuesday 1 December 2099, 9:00am)'), 'the hint');
   assert.ok(html.includes('pill--held'), 'held shows in the list');
 });

@@ -33,7 +33,7 @@ class WinnerNotified extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "You've won: {$this->winner->competition->title}");
+        return new Envelope(subject: "Your ticket was drawn: {$this->winner->competition->title}");
     }
 
     public function content(): Content

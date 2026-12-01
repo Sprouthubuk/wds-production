@@ -6,7 +6,6 @@ use App\Http\Resources\Money;
 use App\Http\Resources\SettingsPayload;
 use App\Models\Competition;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
@@ -32,7 +31,6 @@ class LaunchAlert extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address(config('wds.noreply_address'), config('mail.from.name')),
             subject: ($this->test ? '[TEST] ' : '')."It's live: {$this->competition->title}",
         );
     }

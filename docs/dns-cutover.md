@@ -31,8 +31,8 @@ account lives.
   renew a certificate for it.
 - **Jason's email is not affected.** There's no MX on wdscompetitions.co.uk, so no mailbox lives here; his mail is
   on `wdsoriginals.com`, which this cutover doesn't touch. Nothing here suggests otherwise. (`sales@wdsoriginals.com`
-  stays the contact address.) Consequence: nobody can reply to `noreply@wdscompetitions.co.uk`, which is intended;
-  every email sets Reply-To to sales@wdsoriginals.com.
+  stays the contact address.) Consequence: `hello@wdscompetitions.co.uk` (the sender) can't receive email;
+  every email sets Reply-To to sales@wdsoriginals.com, so replies still arrive.
 - **The only email records are Resend's** (`resend._domainkey`, `send`). Don't edit or delete them, and don't add an
   apex MX or SPF "to be safe": it isn't needed for Resend, which aligns via `send.` and DKIM.
 

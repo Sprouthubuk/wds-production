@@ -4,7 +4,10 @@ namespace App\Providers;
 
 use App\Mail\AccountPasswordLink;
 use App\Support\ApiRateLimits;
+use App\Support\PlainTextPart;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -36,9 +39,7 @@ class AppServiceProvider extends ServiceProvider
             return (new AccountPasswordLink($user, $url, newAccount: ! $user->tokens()->exists()))->to($user->email);
         });
 
-        // Replies to any email go to the contact address, whatever the sending address (MAIL_FROM_ADDRESS) is.
-        // An email that sets its own Reply-To (a contact form enquiry: the customer) replaces this.
-        // (Config, not Mail::alwaysReplyTo, so every mailer gets it, however late it's resolved.)
-        config(['mail.reply_to' => ['address' => (string) config('wds.contact_email'), 'name' => (string) config('mail.from.name')]]);
+        // Reply-To on every email: config/mail.php, reply_to. A plain-text part on every email:
+        Event::listen(MessageSending::class, [PlainTextPart::class, 'handle']);
     }
 }
