@@ -174,7 +174,7 @@ const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'n
       <h2>Entries</h2>
       {!isNew ? <p class="small" style="margin:0 0 14px;color:var(--muted-2)" data-entries-summary><strong>{v.ticketsSold.toLocaleString('en-GB')}</strong> of {v.totalTickets.toLocaleString('en-GB')} tickets sold. Log envelopes on <a href="/admin/postal">Postal entries</a>; sell at events on <a href="/admin/event-sales">Event sales</a>.</p> : null}
       <div class="form-grid">
-        <div class="field"><label for="postal-closes">Postal entries close</label><input id="postal-closes" name="postalClosesAt" type="datetime-local" value={localInput(v.postalClosesAtCustom ?? null)} /><span class="hint">Default: 48 hours before close. Leave empty to use it; envelopes received after this are rejected.</span></div>
+        <div class="field"><label for="postal-closes">Postal entries close</label><input id="postal-closes" name="postalClosesAt" type="datetime-local" value={localInput(v.postalClosesAtCustom ?? null)} /><span class="hint">Default: the close, the same deadline as online entries (the terms say so). Leave empty to use it; envelopes received after this are rejected.</span></div>
       </div>
       <div class="row" style="gap:24px;margin-top:14px">
         <label class="check"><input type="checkbox" name="postalEntryEnabled" checked={(c as any)?.postalEntryEnabled ?? true} />Free postal entry <span class="small muted">(paid competitions only)</span></label>

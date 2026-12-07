@@ -11,7 +11,7 @@ const [page, comps] = await Promise.all([
   adminGet<{ data: Competition[] }>(Astro.cookies, '/postal/competitions').catch(() => ({ data: [] as Competition[] })),
 ]);
 const nowLocal = localInput(new Date().toISOString());
-// "Tuesday 22 December 2026, 6:00pm": the competition's actual postal close (its own, or 48 hours before close).
+// "Tuesday 22 December 2026, 6:00pm": the competition's actual postal close (the close, or an earlier one of its own).
 const deadline = (c: Competition) => postalBy(c) ?? '';
 const base = (c?: Competition) => (c && deadline(c) ? `UK time. Must be on or before the postal deadline (${deadline(c)}).` : 'UK time. Must be on or before the postal deadline.');
 // Coming soon: the envelope is logged now and held; it gets its ticket number when entries open.

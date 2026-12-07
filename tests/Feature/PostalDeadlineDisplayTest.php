@@ -12,8 +12,8 @@ use Tests\Concerns\VerityFakes;
 use Tests\TestCase;
 
 /**
- * Closing 24 December 2026 at 7:00pm UK time with no postal override: the postal deadline is 48 hours
- * earlier, "Tuesday 22 December 2026, 7:00pm", on the API and in the emails (web/tests/postal-deadline.test.mjs
+ * Closing 24 December 2026 at 7:00pm UK time with no postal override: the postal deadline is the close,
+ * "Thursday 24 December 2026, 7:00pm", the same deadline as online entries, on the API and in the emails (web/tests/postal-deadline.test.mjs
  * checks the admin hint, the competition page and the Free Postal Entry page with the same data). A summer close
  * (BST) checks it isn't a UTC/UK mix-up.
  */
@@ -37,7 +37,7 @@ class PostalDeadlineDisplayTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_christmas_eve_postal_deadline_is_tuesday_22_december_7pm_everywhere(): void
+    public function test_the_christmas_eve_postal_deadline_is_the_close_thursday_24_december_7pm_everywhere(): void
     {
         // The API stores and sends UTC (config/app.php pins 'UTC' at boot, whatever the server's timezone) and
         // formats in Europe/London; the website formats in Europe/London whatever its own TZ (the web test runs it in New York).
@@ -55,19 +55,19 @@ class PostalDeadlineDisplayTest extends TestCase
         $c = Competition::findOrFail($id);
         $this->assertNull($c->postal_closes_at);
 
-        $expected = 'Tuesday 22 December 2026, 7:00pm';
-        $this->assertSame('2026-12-22T19:00:00+00:00', $this->actingAs($admin)->getJson("/api/admin/competitions/{$id}")->json('data.postalClosesAt'));
+        $expected = 'Thursday 24 December 2026, 7:00pm';
+        $this->assertSame('2026-12-24T19:00:00+00:00', $this->actingAs($admin)->getJson("/api/admin/competitions/{$id}")->json('data.postalClosesAt'));
         $this->assertSame($expected, Competition::ukDeadline($c->postalClosesAt()));
-        $this->assertSame("Postal entries must be received at least 48 hours before close: by {$expected} (UK time).", $c->postalDeadlineSentence());
+        $this->assertSame(Competition::POSTAL_PARITY_RULE." It closes {$expected} (UK time).", $c->postalDeadlineSentence());
 
         // Published: the public API gives the same moment to the competition page and the Free Postal Entry page.
         $this->actingAs($admin)->postJson("/api/admin/competitions/{$id}/publish", ['openNow' => true])->assertOk();
         $this->app['auth']->forgetGuards();
         $public = $this->getJson("/api/competitions/{$c->fresh()->slug}")->assertOk()->json('data');
-        $this->assertSame('2026-12-22T19:00:00+00:00', $public['postalClosesAt']);
+        $this->assertSame('2026-12-24T19:00:00+00:00', $public['postalClosesAt']);
         $this->assertNull($public['postalClosesAtCustom']);
         $listed = collect($this->getJson('/api/competitions')->json('data'))->firstWhere('id', $id);
-        $this->assertSame('2026-12-22T19:00:00+00:00', $listed['postalClosesAt']);
+        $this->assertSame('2026-12-24T19:00:00+00:00', $listed['postalClosesAt']);
 
         // The postal email (HTML and text).
         $entry = app(PostalEntryService::class)->log($c->fresh(), [
@@ -80,8 +80,8 @@ class PostalDeadlineDisplayTest extends TestCase
 
     public function test_a_summer_close_is_shown_in_uk_summer_time(): void
     {
-        // 1 July 2026 7:00pm BST = 18:00 UTC; the deadline is 29 June, 7:00pm UK time (not 6:00pm).
+        // 1 July 2026 7:00pm BST = 18:00 UTC; the deadline is 1 July, 7:00pm UK time (not 6:00pm).
         $c = new Competition(['closes_at' => '2026-07-01 18:00:00']);
-        $this->assertSame('Monday 29 June 2026, 7:00pm', Competition::ukDeadline($c->postalClosesAt()));
+        $this->assertSame('Wednesday 1 July 2026, 7:00pm', Competition::ukDeadline($c->postalClosesAt()));
     }
 }

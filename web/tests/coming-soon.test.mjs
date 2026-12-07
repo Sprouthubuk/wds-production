@@ -12,7 +12,7 @@ const COMP = {
   images: [{ src: '/images/e46-clubsport-34.jpg', alt: 'BMW' }], description: ['A Clubsport.'], specs: [],
   ticketPrice: 14.95, totalTickets: 750, ticketsSold: 0, maxPerPerson: null, bundles: [{ qty: 3, price: 40 }, { qty: 10, price: 125 }],
   opensAt: '2099-12-01T09:00:00+00:00', notOpenYet: "BMW E46 330Ci Clubsport isn't open yet: entries open Tuesday 1 December 2099, 9:00am (UK time).",
-  closesAt: '2099-12-24T19:00:00+00:00', postalClosesAt: '2099-12-22T19:00:00+00:00', postalClosesAtCustom: null,
+  closesAt: '2099-12-24T19:00:00+00:00', postalClosesAt: '2099-12-24T19:00:00+00:00', postalClosesAtCustom: null,
   drawAt: '2099-12-24T19:30:00+00:00', postalEntryEnabled: true, eventSalesEnabled: false, cashAlternative: 5000, buildVideoUrl: null,
   verityRef: 'VTY-SOON01', drawMethod: 'physical', postponement: null,
 };
@@ -95,8 +95,8 @@ test('postal entry before opening: the competition page and the Free Postal Entr
   assert.ok(comp.includes('Free entry route available'), 'the postal route is still offered');
   assert.ok(comp.includes(EARLY), 'competition page wording');
   const postal = await page('/free-postal-entry');
-  assert.ok(postal.includes('BMW E46 330Ci Clubsport: must be received by'), 'its deadline is listed while coming soon');
-  assert.ok(postal.includes('Tuesday 22 December 2099, 7:00pm'), 'the postal deadline');
+  assert.ok(postal.includes('BMW E46 330Ci Clubsport: must be received before it closes'), 'its deadline is listed while coming soon');
+  assert.ok(postal.includes('Thursday 24 December 2099, 7:00pm'), 'the postal deadline: the close');
   assert.ok(postal.includes(EARLY), 'Free Postal Entry page wording');
 });
 

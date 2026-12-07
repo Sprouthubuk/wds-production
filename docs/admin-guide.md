@@ -52,8 +52,9 @@ Under **Dates & entry**:
 
 - **Opens** (optional): when entries open. Before then, the page shows a countdown.
 - **Closes**: when entries close. Entries stop automatically at this time, even if not every ticket has sold.
-- **Postal entries close**: leave it empty to use the standard rule, 48 hours before the close. Envelopes
-  received after this are rejected.
+- **Postal entries close**: leave it empty. Postal entries then close with the competition, the same deadline as
+  online entries, which is what the terms say. Envelopes received after the close are rejected. Only set an earlier
+  time if the terms are changed to match.
 - **Live draw**: when you'll draw the winner on the stream. It's shown as the countdown on the site. A draft can
   leave it empty until it's confirmed, but you need it to publish.
 
@@ -103,11 +104,15 @@ entrant is emailed.
 
 The site rejects these entries and shows the reason:
 
-- received **less than 48 hours before close**, or after the postal deadline you set;
+- received **after the competition closed** (or after an earlier postal deadline you set);
 - the entrant is **under 18**;
 - the entrant is already at the **maximum per person**.
 
 Keep the envelopes.
+
+**Log every envelope before the competition closes.** Entries are frozen at the closing time, so an envelope
+that arrived in time but is typed in after the close can't get a ticket number. On closing day, log the day's
+post as soon as it arrives.
 
 ## 7. Event stand mode (selling tickets at a show)
 
@@ -200,7 +205,7 @@ they've agreed.
 
 - [ ] Prize details, photos (main photo first), highlights, cash alternative if any.
 - [ ] Price, total tickets, max per person, bundles.
-- [ ] Opens / Closes / Live draw. Postal deadline (leave empty for 48 hours before close).
+- [ ] Opens / Closes / Live draw. Postal deadline (leave empty: postal entries close with the competition).
 - [ ] Draw method (and the tool and its link, for a random number generator draw).
 - [ ] Preview link checked.
 - [ ] **Publish and lock the draw**. Remember: permanent.

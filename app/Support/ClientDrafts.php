@@ -23,7 +23,7 @@ final class ClientDrafts
     /**
      * Christmas Eve 2026. Times are UTC (UK winter time is GMT). All three close Thu 24 Dec at 19:00; the
      * live draws run from 19:30 in the order engine table, coilovers, BMW. Postal entries for the paid ones
-     * must be received by 19:00 on Tue 22 Dec (the 48-hour default, so postal_closes_at stays empty).
+     * must be received by the close, the same deadline as online entries (postal_closes_at stays empty).
      */
     private const CLOSES_AT = '2026-12-24 19:00:00';
 
@@ -46,7 +46,7 @@ final class ClientDrafts
     {
         return [
             self::MAIN_EVENT => self::mainEvent() + ['draw_method' => Competition::DRAW_PHYSICAL],
-            // £5, 5 for £20; 495 tickets; no cap; £500 cash alternative; postal by Tue 22 Dec 19:00 (the 48-hour default).
+            // £5, 5 for £20; 495 tickets; no cap; £500 cash alternative; postal until the close (the default).
             self::COILOVERS => ['draw_method' => Competition::DRAW_PHYSICAL, 'ticket_price_pence' => 500, 'bundles' => [['qty' => 5, 'price_pence' => 2000]],
                 'total_tickets' => 495, 'max_per_person' => null, 'cash_alternative_pence' => 50000, 'postal_entry_enabled' => true,
                 'opens_at' => self::OPENS_AT, 'closes_at' => self::CLOSES_AT, 'postal_closes_at' => null, 'draw_at' => self::DRAW_AT],

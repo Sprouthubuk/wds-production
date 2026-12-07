@@ -50,7 +50,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_kpis_chart_live_competitions_and_needs_attention(): void
     {
-        // Car closes within 48 hours of "today" (10 Dec); its postal deadline (8 Dec) has passed.
+        // Car closes within 48 hours of "today" (10 Dec).
         $car = $this->publishedCompetition(['title' => 'Car', 'closes_at' => '2026-12-11 08:00:00', 'draw_at' => '2026-12-11 09:00:00', 'total_tickets' => 100, 'ticket_price_pence' => 1000, 'bundles' => [], 'images' => [['src' => '/images/car.jpg', 'alt' => 'Car']]]);
         $bike = $this->publishedCompetition(['title' => 'Bike', 'slug' => 'bike', 'closes_at' => '2026-12-20 19:00:00', 'draw_at' => '2026-12-20 20:00:00', 'total_tickets' => 100, 'ticket_price_pence' => 1000, 'bundles' => []]);
 
@@ -98,7 +98,7 @@ class AdminDashboardTest extends TestCase
     public function test_postal_deadline_and_draws_awaiting_a_result(): void
     {
         Carbon::setTestNow('2026-12-10 10:00:00');
-        $postal = $this->publishedCompetition(['title' => 'Postal soon', 'closes_at' => '2026-12-14 08:00:00', 'draw_at' => '2026-12-14 09:00:00', 'postal_entry_enabled' => true]);   // postal closes 12 Dec 08:00
+        $postal = $this->publishedCompetition(['title' => 'Postal soon', 'closes_at' => '2026-12-12 08:00:00', 'draw_at' => '2026-12-12 09:00:00', 'postal_entry_enabled' => true]);   // postal closes with it, 12 Dec 08:00
         $late = $this->publishedCompetition(['title' => 'Overdue', 'slug' => 'overdue', 'closes_at' => '2026-12-11 08:00:00', 'draw_at' => '2026-12-11 09:00:00']);
         Carbon::setTestNow('2026-12-11 10:00:00');
         $late->update(['status' => 'closed']);

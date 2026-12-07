@@ -1,5 +1,5 @@
 ---
-import { POSTAL_HOURS_BEFORE_CLOSE, hasPostalRoute, postalBy, postalDeadlineSentence, seasonalPostNote } from '../lib/postal';
+import { POSTAL_HOW, POSTAL_INCLUDE, POSTAL_RULE, POSTAL_RULES, hasPostalRoute, postalBy, postalClosesWithCompetition, postalDeadlineSentence, seasonalPostNote } from '../lib/postal';
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
 import { getCompetitions, getSettings } from '../lib/api';
@@ -10,23 +10,19 @@ const address = settings.postalEntryAddress;
 const postalOpen = competitions.filter(hasPostalRoute); // free competitions are online only
 // Live and coming soon: an envelope can be sent before a competition opens (it's counted once entries open).
 const deadlines = postalOpen.filter((c) => (c.status === 'live' || postalBeforeOpening(c)) && postalBy(c));
-const include = ['The competition name, e.g. “BMW E46 330Ci Clubsport”', 'Your full name', 'Your full postal address', 'Your date of birth', 'Your phone number', 'Your email address (the one on your WDS account, if you have one)'];
+// The same details, postage and rules as the terms (clause "How to enter"): web/src/lib/postal.ts.
+const include = ['Your full name', 'Your postal address', 'Your date of birth', 'Your email address (and phone number, if you have one)', 'The name of the competition you are entering, e.g. “BMW E46 330Ci Clubsport”'];
 const steps = [
-  ['01', 'Write your entry', 'Write the competition name and your details (see the list) and put it in an envelope.'],
-  ['02', 'Post it to us', 'Send it by post to the address shown, with the correct stamp.'],
-  ['03', 'Arrive in time', `It must reach us at least ${POSTAL_HOURS_BEFORE_CLOSE} hours before the competition closes. Each competition's exact deadline is listed below and on its page.`],
+  ['01', 'Write your entry', 'Write your details and the competition name (see the list) on a postcard, or on a letter in an envelope.'],
+  ['02', 'Post it to us', 'Send it by ordinary first or second class post, with a stamp, to the address shown. No purchase, recorded delivery or premium-rate service is needed.'],
+  ['03', 'Arrive in time', `${POSTAL_RULE} Each competition's closing date and time is listed below and on its page.`],
   ['04', 'Get your number', 'We give you the next ticket number in sequence and email it to you.'],
 ];
-const rules = [
-  'One entry per envelope, sent by post with the correct stamp. Envelopes containing more than one entry count as one entry.',
-  "Hand-delivered, bulk, mass-produced or third-party entries (entries sent on someone else's behalf) aren't accepted.",
-  'If a competition has a maximum per person, online and postal entries count towards the same limit.',
-  'Entries must arrive by the postal deadline shown on the competition.',
-];
+const rules = POSTAL_RULES;
 ---
 <Layout title="Free postal entry" description="Every paid WDS competition can be entered free by post, with exactly the same chance of winning as online entries.">
   <PageHero eyebrow="Free entry" title="Enter free by post" intro="Every paid WDS competition can be entered free by post. Postal entries go into the same draw as online entries, with exactly the same chance of winning.">
-    <p class="limits" data-postal-limits>One entry per envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>
+    <p class="limits" data-postal-limits>One entry per postcard or envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>
   </PageHero>
   {deadlines.length ? (
     <section class="section section--tight">
@@ -35,8 +31,8 @@ const rules = [
         <div class="deadlines">
           {deadlines.map((c) => (
             <div class="deadline">
-              <span class="label">{c.title}: must be received by</span>
-              <b>{postalBy(c)} <span class="small">(UK time)</span></b>
+              <span class="label">{c.title}: must be received {postalClosesWithCompetition(c) ? 'before it closes' : 'by'}</span>
+              <b>{postalBy(c)} <span class="small">(UK time{postalClosesWithCompetition(c) ? ', the same deadline as online entries' : ''})</span></b>
               {postalBeforeOpening(c) ? <span class="small" data-postal-early>{postalBeforeOpening(c)}</span> : null}
               {seasonalPostNote(c) ? <span class="small">{seasonalPostNote(c)}</span> : null}
             </div>
@@ -49,12 +45,14 @@ const rules = [
     <div class="container row" style="gap: 32px">
       <div class="addr-box">
         <span class="label">Post your entry to</span>
+        <p class="small" style="margin:0" data-postal-how>{POSTAL_HOW}</p>
         <address data-address>{address.map((l, i) => <>{l}{i < address.length - 1 ? <br /> : null}</>)}</address>
         <div><button type="button" class="btn" data-copy={address.join(', ')}>Copy address</button></div>
       </div>
       <div class="incl">
         <span class="label">Include on your entry</span>
         <ul>{include.map((i) => <li>{i}</li>)}</ul>
+        <p class="small muted" style="margin:0" data-postal-include>{POSTAL_INCLUDE}</p>
       </div>
     </div>
   </section>

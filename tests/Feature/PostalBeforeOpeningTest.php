@@ -171,9 +171,9 @@ class PostalBeforeOpeningTest extends TestCase
         $this->logPostal($c, 'sam@example.com', '2026-11-25T09:00:00Z')->assertCreated()->assertJsonPath('status', 'allocated');
         $this->assertSame(1, PostalEntry::sole()->ticket->number);
 
-        // The postal deadline still applies (48 hours before close: 22 Dec 19:00).
-        Carbon::setTestNow('2026-12-23 10:00:00');
-        $this->logPostal($c, 'pat@example.com', '2026-12-22T19:00:01Z')->assertJsonPath('status', 'rejected');
+        // The postal deadline still applies (the close: 24 Dec 19:00).
+        Carbon::setTestNow('2026-12-24 19:30:00');
+        $this->logPostal($c, 'pat@example.com', '2026-12-24T19:00:01Z')->assertJsonPath('status', 'rejected');
         $this->assertSame(Competition::POSTAL_LATE_REASON, PostalEntry::where('email', 'pat@example.com')->value('rejection_reason'));
     }
 

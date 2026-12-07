@@ -9,6 +9,7 @@ use App\Models\Entrant;
 use App\Models\User;
 use App\Models\Winner;
 use App\Services\DrawService;
+use App\Services\PostalCloseAmendments;
 use App\Services\PreOpeningAmendments;
 use Illuminate\Support\Facades\DB;
 use Sprouthub\Verity\Engine\Drand;
@@ -171,6 +172,32 @@ class VerityDrawEngine
             'before_opening' => true,
             'entries' => 0,
             'opens_at' => $competition->opens_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+        ], $vc);
+    }
+
+    /**
+     * The audit chain event for a postal deadline moved later, to the close (PostalCloseAmendments). Verity has no
+     * postal deadline of its own (it accepts postal entries until it closes), so this only records WDS's change:
+     * the same event type as an amended maximum, re-hashed by verifiers like any other.
+     */
+    public function recordPostalCloseAmended(Competition $competition, \DateTimeInterface $from, \DateTimeInterface $to, string $reason, User $by): AuditEvent
+    {
+        $vc = VerityCompetition::query()->where('ref', $competition->verity_ref)->lockForUpdate()->firstOrFail();
+        if (! in_array($vc->status, ['draft', 'live', 'paused'], true) || ! $vc->closes_at->isFuture()) {
+            throw new EntryException("{$competition->title} can't be amended: entries have closed.");
+        }
+        $iso = fn (\DateTimeInterface $at) => \Illuminate\Support\Carbon::instance($at)->copy()->utc()->format('Y-m-d\TH:i:s\Z');
+
+        return AuditLog::record(self::AMENDED, [
+            'competition' => $vc->ref,
+            'field' => 'postal_closes_at',
+            'from' => $iso($from),
+            'to' => $iso($to),
+            'reason' => $reason,
+            'by' => 'admin:'.$by->id,
+            'before_opening' => $vc->status === 'draft',
+            'entries' => (int) $vc->tickets_sold,
+            'closes_at' => $iso($vc->closes_at),
         ], $vc);
     }
 
@@ -454,9 +481,13 @@ class VerityDrawEngine
             'statement' => ($v['draw_method'] ?? 'verity') === 'external'
                 ? ($draw->competition?->drawsPhysically() ? Competition::PHYSICAL_STATEMENT : Competition::EXTERNAL_STATEMENT) : null,
             'recordedAt' => $v['external']['recorded_at'] ?? null,
-            // Terms tightened before opening (PreOpeningAmendments), from the audit chain.
+            // Terms amended after publishing, from the audit chain: a maximum tightened before opening
+            // (PreOpeningAmendments), or the postal deadline moved later, to the close (PostalCloseAmendments).
             'amendments' => collect($record['audit'] ?? [])->where('type', self::AMENDED)->map(fn ($e) => [
-                'summary' => PreOpeningAmendments::sentence((int) $e['payload']['to']),
+                'field' => $field = (string) ($e['payload']['field'] ?? 'max_per_person'),
+                'summary' => $field === 'postal_closes_at'
+                    ? PostalCloseAmendments::publicSentence((array) $e['payload'])
+                    : PreOpeningAmendments::sentence((int) $e['payload']['to']),
                 'from' => $e['payload']['from'], 'to' => $e['payload']['to'], 'reason' => $e['payload']['reason'],
                 'at' => $e['occurred_at'], 'seq' => $e['seq'], 'hash' => $e['hash'],
             ])->values()->all(),

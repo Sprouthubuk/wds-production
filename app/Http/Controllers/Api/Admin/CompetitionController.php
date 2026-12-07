@@ -223,7 +223,7 @@ class CompetitionController extends Controller
             'cashAlternative' => ['nullable', 'numeric', 'min:0'],
             'buildVideoUrl' => ['nullable', 'url'],
             'opensAt' => ['nullable', 'date'], 'closesAt' => ['nullable', 'date'],
-            // Empty = 48 hours before closesAt (Competition::postalClosesAt()).
+            // Empty = the close, the same deadline as online entries (Competition::postalClosesAt()).
             'postalClosesAt' => ['nullable', 'date', ...($request->filled('closesAt') ? ['before_or_equal:closesAt'] : [])],
             // Optional on a draft (dates not confirmed yet); publishing requires it.
             'drawAt' => ['sometimes', 'nullable', 'date', ...($request->filled('closesAt') && $request->filled('drawAt') ? ['after_or_equal:closesAt'] : [])],

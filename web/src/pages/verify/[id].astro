@@ -72,8 +72,10 @@ const facts: [string, string | number | null][] = [
 
       {c.amendments?.length ? (
         <div class="stack" style="gap:8px" data-amendments>
-          <h2 class="display display--s">Changes before opening</h2>
-          {c.amendments.map((a) => <p class="body" style="margin:0">{a.summary} ({a.from === null ? 'was no limit' : `was ${a.from}`}), {utc(a.at)}, before any entries. Reason: {a.reason} <span class="small muted">Audit record #{a.seq} · <span class="mono" style="word-break:break-all">{a.hash}</span></span></p>)}
+          <h2 class="display display--s">Changes to the terms</h2>
+          {c.amendments.map((a) => <p class="body" style="margin:0">{a.field === 'postal_closes_at'
+            ? <>{a.summary}, {utc(a.at)}.</>
+            : <>{a.summary} ({a.from === null ? 'was no limit' : `was ${a.from}`}), {utc(a.at)}, before any entries.</>} Reason: {a.reason} <span class="small muted">Audit record #{a.seq} · <span class="mono" style="word-break:break-all">{a.hash}</span></span></p>)}
         </div>
       ) : null}
 

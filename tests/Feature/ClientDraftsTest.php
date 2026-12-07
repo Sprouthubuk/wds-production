@@ -34,7 +34,7 @@ class ClientDraftsTest extends TestCase
         $this->assertSame([1495, 750, 500000], [$bmw->ticket_price_pence, $bmw->total_tickets, $bmw->cash_alternative_pence]);
         $this->assertSame('2026-12-24 19:00', $bmw->closes_at->utc()->format('Y-m-d H:i'));
         $this->assertSame('2026-12-24 19:30', $bmw->draw_at->utc()->format('Y-m-d H:i'));
-        $this->assertSame('2026-12-22 19:00', $bmw->postalClosesAt()->utc()->format('Y-m-d H:i'));   // the 48-hour rule
+        $this->assertSame('2026-12-24 19:00', $bmw->postalClosesAt()->utc()->format('Y-m-d H:i'));   // postal closes with the competition
         $this->assertSame('draft', $bmw->status);
 
         $bc = Competition::where('slug', 'bc-racing-br-series-coilovers')->firstOrFail();
@@ -42,12 +42,12 @@ class ClientDraftsTest extends TestCase
         $this->assertSame([['qty' => 5, 'price_pence' => 2000]], $bc->bundles);
         $this->assertStringContainsString('cash alternative instead', implode(' ', $bc->description));
 
-        // All three on Christmas Eve: close 19:00, live draws from 19:30; paid postal by 19:00 on 22 Dec.
+        // All three on Christmas Eve: close 19:00, live draws from 19:30; paid postal entries close with them.
         foreach ([ClientDrafts::COILOVERS, ClientDrafts::ENGINE_TABLE] as $slug) {
             $c = Competition::where('slug', $slug)->firstOrFail();
             $this->assertSame(['2026-12-24 19:00', '2026-12-24 19:30', 'draft'], [$c->closes_at->utc()->format('Y-m-d H:i'), $c->draw_at->utc()->format('Y-m-d H:i'), $c->status]);
         }
-        $this->assertSame('2026-12-22 19:00', $bc->postalClosesAt()->utc()->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-24 19:00', $bc->postalClosesAt()->utc()->format('Y-m-d H:i'));
         $table = Competition::where('slug', ClientDrafts::ENGINE_TABLE)->firstOrFail();
         $this->assertSame([0, 500, 1, false, false], [$table->ticket_price_pence, $table->total_tickets, $table->max_per_person, (bool) $table->postal_entry_enabled, $table->hasPostalRoute()]);
 
