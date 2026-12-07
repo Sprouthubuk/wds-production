@@ -1,7 +1,7 @@
 ---
 import { thumb } from '../../lib/images';
 import { drawChannels } from '../../lib/channels';
-import { POSTAL_HOURS_BEFORE_CLOSE, hasPostalRoute, postalBy, postalDeadlineSentence, seasonalPostNote } from '../../lib/postal';
+import { hasPostalRoute, postalBy, postalClosesWithCompetition, postalDeadlineSentence, seasonalPostNote } from '../../lib/postal';
 import Layout from '../../layouts/Layout.astro';
 import EntryPanel from '../../components/EntryPanel.astro';
 import FreeEntryPanel from '../../components/FreeEntryPanel.astro';
@@ -40,6 +40,7 @@ const drawLabel = drawDate ? drawDate.toLocaleString('en-GB', { day: 'numeric', 
 const postal = hasPostalRoute(c); // free competitions: online only
 const postalLabel = postal ? postalBy(c) : null;
 const postalSentence = postalDeadlineSentence(c);
+const postalAtClose = postalClosesWithCompetition(c); // the default: the same deadline as online entries
 const postalEarly = postal ? postalBeforeOpening(c) : null; // coming soon: envelopes sent now count once it opens
 const postNote = seasonalPostNote(c);
 const drawRule = 'The draw goes ahead on the stated date and time however many tickets have sold. Closing dates are not extended.';
@@ -124,7 +125,7 @@ const jsonLd = {
         <div class="details">
           {soon && c.opensAt ? <div><span class="label">Entries open</span><b>{opensLabel(c.opensAt)}</b><span class="small muted">UK time</span></div> : null}
           <div><span class="label">Closes</span><b>{closesLabel}</b></div>
-          {postalLabel ? <div><span class="label">Postal entries received by</span><b>{postalLabel}</b><span class="small muted">{c.postalClosesAtCustom ? 'UK time' : `${POSTAL_HOURS_BEFORE_CLOSE} hours before close, UK time`}</span></div> : null}
+          {postalLabel ? <div><span class="label">Postal entries received by</span><b>{postalLabel}</b><span class="small muted">{postalAtClose ? 'UK time, the same deadline as online entries' : 'UK time'}</span></div> : null}
           <div><span class="label">Live draw</span><b>{drawLabel}</b></div>
           <div><span class="label">Watch on</span><b>{ch.instagram ? <a href={ch.instagram.url} rel="noopener" target="_blank">Instagram @{ch.instagram.handle}</a> : 'YouTube'}{ch.instagram && ch.youtube ? <> · <a href={ch.youtube.url}>YouTube</a></> : null}</b></div>
           <div><span class="label">Ticket numbers</span><b>Issued in order</b></div>
@@ -144,7 +145,7 @@ const jsonLd = {
         <details data-acc="terms"><summary>Terms summary</summary>
           <p>{free
             ? `Free to enter online: one entry per verified account. UK residents aged 18 or over. Entries close ${closesLabel} (UK time).`
-            : `UK residents aged 18 or over. Entries close ${closesLabel} (UK time). ${maxLine}.${c.skillQuestion ? ' To enter online you answer a multiple-choice question correctly before paying.' : ''} You can also enter free by post, with exactly the same chance of winning${postalLabel ? `: postal entries must be received by ${postalLabel} (UK time)` : ''}.`} {drawRule} <a href="/terms">Full terms &amp; conditions</a></p>
+            : `UK residents aged 18 or over. Entries close ${closesLabel} (UK time). ${maxLine}.${c.skillQuestion ? ' To enter online you answer a multiple-choice question correctly before paying.' : ''} You can also enter free by post, with exactly the same chance of winning${postalLabel ? (postalAtClose ? ': postal entries must be received before the competition closes, the same deadline as online entries' : `: postal entries must be received by ${postalLabel} (UK time)`) : ''}.`} {drawRule} <a href="/terms">Full terms &amp; conditions</a></p>
         </details>
         </div>
       </section>

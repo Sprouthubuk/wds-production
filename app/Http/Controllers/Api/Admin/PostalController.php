@@ -47,7 +47,7 @@ class PostalController extends Controller
             'dateOfBirth' => ['required', 'date'],
             'email' => ['required', 'email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            // When the envelope arrived: date and time (the 48-hour rule is exact). Not in the future.
+            // When the envelope arrived: date and time (the deadline is exact). Not in the future.
             'receivedOn' => ['required', 'date', 'before_or_equal:'.now()->addMinutes(5)->toDateTimeString()],
         ]);
         $entry = $service->log(Competition::findOrFail($d['competitionId']), [

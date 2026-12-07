@@ -40,7 +40,7 @@ export interface Competition {
   /** Why it can't be entered yet (coming soon), or null. While set the site shows "Notify me when it's live". */
   notOpenYet?: string | null;
   closesAt: string | null;
-  /** Postal entries must be received by then (default: 48 hours before closesAt). */
+  /** Postal entries must be received by then (default: closesAt, the same deadline as online entries). */
   postalClosesAt: string | null;
   /** Only set when an admin chose a postal close; null means the default. */
   postalClosesAtCustom?: string | null;

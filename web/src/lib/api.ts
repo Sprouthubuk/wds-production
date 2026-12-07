@@ -125,7 +125,7 @@ export interface DrawCertificate {
   /** Original draw, then Redraw 1, 2 …; a forfeited winner is kept (ticket and reason only). */
   winners: { label: string; ticket: string | null; name: string | null; status: 'winner' | 'forfeited'; reason: string | null }[];
   /** Terms tightened before opening, as recorded on the draw's audit chain. */
-  amendments?: { summary: string; from: number | null; to: number; reason: string; at: string; seq: number; hash: string }[];
+  amendments?: { field?: string; summary: string; from: number | string | null; to: number | string; reason: string; at: string; seq: number; hash: string }[];
   redrawsPending: { redraw: number; forfeitedTicket: number; drandRound: number | null; drandRoundAt: string | null }[];
 }
 

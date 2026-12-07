@@ -1,16 +1,29 @@
 /**
- * The free postal entry deadline, worded the same everywhere (competition page, entry panel,
- * Free Postal Entry page, FAQs). Postal entries must be RECEIVED at least 48 hours before the
- * competition closes, unless an admin set its own postal deadline (postalClosesAtCustom).
- * The API's emails use the same sentence (Competition::postalDeadlineSentence()).
+ * The free postal entry deadline, worded the same everywhere (competition page, Free Postal Entry page, FAQs,
+ * terms). Postal entries must be RECEIVED before the competition closes: the same deadline as online entries
+ * (free entry no less favourable than paid), unless an admin set an earlier one (postalClosesAtCustom).
+ * The API's emails use the same sentences (Competition::POSTAL_PARITY_RULE, postalDeadlineSentence()).
  */
-export const POSTAL_HOURS_BEFORE_CLOSE = 48;
 
 /** Free postal entry is for paid competitions only (free ones are entered online, one per verified account). */
 export const hasPostalRoute = (c: { ticketPrice: number; postalEntryEnabled?: boolean }): boolean => c.ticketPrice > 0 && c.postalEntryEnabled !== false;
 
 /** The general rule, for pages that aren't about one competition. */
-export const POSTAL_RULE = `Postal entries must be received at least ${POSTAL_HOURS_BEFORE_CLOSE} hours before the competition closes.`;
+export const POSTAL_RULE = 'Postal entries must be received before the closing date and time shown on the competition page. This is the same deadline as online entries.';
+
+/**
+ * What a postal entry must include and how it's sent: the terms (clause "How to enter") and the Free Postal Entry
+ * page use these same words. An email address is required: it identifies the entrant and gets the ticket numbers.
+ */
+export const POSTAL_HOW = 'To enter by post, send a postcard, or a letter in a stamped envelope, by ordinary first or second class post to:';
+export const POSTAL_INCLUDE = 'Include your full name, postal address, date of birth, email address (and phone number, if you have one), and the name of the competition you are entering. No purchase, recorded delivery or premium-rate service is needed.';
+export const POSTAL_RULES = [
+  'One entry per postcard or envelope. Envelopes containing more than one entry count as one entry.',
+  "Hand-delivered, bulk, mass-produced or third-party entries (entries sent on someone else's behalf) aren't accepted.",
+  'If a competition has a maximum per person, online and postal entries count towards the same limit.',
+  'Entries must be received before the closing date and time shown on the competition. This is the same deadline as online entries.',
+  "We'll confirm valid postal entries and your ticket numbers by email.",
+];
 
 /** "Tuesday 22 December 2026, 7:00pm", in UK time (whatever the server's own timezone). Same as Competition::ukDeadline(). */
 export function ukDateTime(iso: string): string {
@@ -36,18 +49,24 @@ export function seasonalPostNote(c: HasPostalClose): string | null {
     : null;
 }
 
-interface HasPostalClose { postalClosesAt: string | null; postalClosesAtCustom?: string | null }
+interface HasPostalClose { postalClosesAt: string | null; postalClosesAtCustom?: string | null; closesAt?: string | null }
+
+/** Postal entries close when the competition closes (the default), not at an earlier time of their own. */
+export function postalClosesWithCompetition(c: HasPostalClose): boolean {
+  if (!c.postalClosesAtCustom) return true;
+  return !!c.closesAt && new Date(c.postalClosesAtCustom).getTime() >= new Date(c.closesAt).getTime();
+}
 
 /** The exact deadline ("Tuesday 22 December 2026, 7:00pm"), or null when there's no closing time. */
 export function postalBy(c: HasPostalClose): string | null {
   return c.postalClosesAt ? ukDateTime(c.postalClosesAt) : null;
 }
 
-/** "Postal entries must be received at least 48 hours before close: by Tuesday 22 December 2026, 7:00pm (UK time)." */
+/** The rule, then "It closes Thursday 24 December 2026, 7:00pm (UK time)." (or an earlier postal deadline of its own). */
 export function postalDeadlineSentence(c: HasPostalClose): string {
   const by = postalBy(c);
   if (!by) return POSTAL_RULE;
-  return c.postalClosesAtCustom
-    ? `Postal entries must be received by ${by} (UK time).`
-    : `Postal entries must be received at least ${POSTAL_HOURS_BEFORE_CLOSE} hours before close: by ${by} (UK time).`;
+  return postalClosesWithCompetition(c)
+    ? `${POSTAL_RULE} It closes ${by} (UK time).`
+    : `Postal entries must be received by ${by} (UK time).`;
 }

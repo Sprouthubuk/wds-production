@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property \Illuminate\Support\Carbon|null $opens_at
  * @property \Illuminate\Support\Carbon|null $closes_at
+ * @property \Illuminate\Support\Carbon|null $postal_closes_at
  * @property \Illuminate\Support\Carbon|null $draw_at
  * @property array<int, array{src?: string, alt?: string}>|null $images
  * @property array<string, mixed>|null $skill_question (as saved; skillQuestion() returns it only when complete)
@@ -198,13 +199,16 @@ class Competition extends Model
         return $this->verity_ref !== null;
     }
 
-    /** Postal entries must be received at least this many hours before closes_at, unless an admin set postal_closes_at. */
-    public const POSTAL_CLOSE_HOURS_BEFORE = 48;
+    /**
+     * The free postal route has the same deadline as online entry (free entry no less favourable than paid):
+     * postal entries are accepted until closes_at. An admin can set an earlier postal_closes_at on a draft, but
+     * by default there is none. The website and FAQs word the rule the same way (web/src/lib/postal.ts).
+     */
+    public const POSTAL_PARITY_RULE = 'Postal entries must be received before the closing date and time shown on the competition page. This is the same deadline as online entries.';
 
-    /** The rejection reason for an envelope received after the default postal deadline. */
-    public const POSTAL_LATE_REASON = 'Received less than 48 hours before close';
+    /** The rejection reason for an envelope received after the competition closed (the default postal deadline). */
+    public const POSTAL_LATE_REASON = 'Received after the competition closed';
 
-    /** Postal entries must be received by this moment: postal_closes_at, or 48 hours before closes_at. */
     /** Free postal entry is the free route for paid competitions only: free ones are entered online (one per verified account). */
     /** Shown at checkout when a wrong answer is given: nothing is created and no payment is taken. */
     public const SKILL_WRONG = "That answer isn't right. Have another look and try again. No payment has been taken.";
@@ -246,22 +250,30 @@ class Competition extends Model
         return ! $this->isFree() && (bool) $this->postal_entry_enabled;
     }
 
+    /** Postal entries must be received by this moment: closes_at, or an earlier postal_closes_at if an admin set one. */
     public function postalClosesAt(): ?\Illuminate\Support\Carbon
     {
-        return $this->postal_closes_at ?? $this->closes_at?->copy()->subHours(self::POSTAL_CLOSE_HOURS_BEFORE);
+        return $this->postal_closes_at ?? $this->closes_at?->copy();
     }
 
-    /**
-     * The postal deadline in words, with the exact UK date and time, for emails (the website builds
-     * the same sentence in web/src/lib/postal.ts):
-     * "Postal entries must be received at least 48 hours before close: by Tuesday 22 December 2026, 7:00pm (UK time)."
-     */
+    /** Whether postal entries close when the competition closes (the default), not at an earlier time of their own. */
+    public function postalClosesWithCompetition(): bool
+    {
+        return $this->postal_closes_at === null || ($this->closes_at !== null && $this->postal_closes_at->gte($this->closes_at));
+    }
+
     /** A moment as the site shows deadlines, in UK time: "Tuesday 22 December 2026, 7:00pm" (web: ukDateTime()). */
     public static function ukDeadline(\DateTimeInterface $at): string
     {
         return \Illuminate\Support\Carbon::instance($at)->copy()->timezone('Europe/London')->format('l j F Y, g:ia');
     }
 
+    /**
+     * The postal deadline in words, with the exact UK date and time, for emails (the website builds the same
+     * sentence in web/src/lib/postal.ts): "Postal entries must be received before the closing date and time shown
+     * on the competition page. This is the same deadline as online entries. It closes Thursday 24 December 2026,
+     * 7:00pm (UK time)."
+     */
     public function postalDeadlineSentence(): ?string
     {
         $by = $this->postalClosesAt();
@@ -270,9 +282,9 @@ class Competition extends Model
         }
         $when = self::ukDeadline($by);
 
-        return $this->postal_closes_at
-            ? "Postal entries must be received by {$when} (UK time)."
-            : 'Postal entries must be received at least '.self::POSTAL_CLOSE_HOURS_BEFORE." hours before close: by {$when} (UK time).";
+        return $this->postalClosesWithCompetition()
+            ? self::POSTAL_PARITY_RULE." It closes {$when} (UK time)."
+            : "Postal entries must be received by {$when} (UK time).";
     }
 
     public function available(): int

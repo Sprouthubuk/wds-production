@@ -48,14 +48,15 @@ class PostalCloseTest extends TestCase
         ], User::factory()->create(['role' => 'staff']));
     }
 
-    public function test_postal_close_defaults_to_48_hours_before_closing(): void
+    public function test_postal_close_defaults_to_the_close_the_same_deadline_as_online_entries(): void
     {
         $c = $this->competition();
 
         $this->assertNull($c->postal_closes_at);
-        $this->assertSame('2026-12-22 18:00:00', $c->postalClosesAt()->toDateTimeString());
+        $this->assertTrue($c->postalClosesWithCompetition());
+        $this->assertSame('2026-12-24 18:00:00', $c->postalClosesAt()->toDateTimeString());
         $this->assertSame(
-            'Postal entries must be received at least 48 hours before close: by Tuesday 22 December 2026, 6:00pm (UK time).',
+            'Postal entries must be received before the closing date and time shown on the competition page. This is the same deadline as online entries. It closes Thursday 24 December 2026, 6:00pm (UK time).',
             $c->postalDeadlineSentence(),
         );
     }
@@ -64,30 +65,17 @@ class PostalCloseTest extends TestCase
     {
         $c = $this->competition(['postal_closes_at' => '2026-12-20 09:00:00']);
 
+        $this->assertFalse($c->postalClosesWithCompetition());
         $this->assertSame('2026-12-20 09:00:00', $c->postalClosesAt()->toDateTimeString());
         $this->assertSame('Postal entries must be received by Sunday 20 December 2026, 9:00am (UK time).', $c->postalDeadlineSentence());
     }
 
-    public function test_received_47h59m_before_close_is_rejected(): void
+    public function test_received_one_minute_before_close_is_accepted(): void
     {
         Mail::fake();
         $c = $this->competition(); // closes 2026-12-24 18:00 UTC
 
-        $late = $this->postalEntry($c, '2026-12-22 18:01:00');
-
-        $this->assertSame('rejected', $late->status);
-        $this->assertSame('Received less than 48 hours before close', $late->rejection_reason);
-        $this->assertNull($late->ticket);
-        $this->assertSame('2026-12-22 18:01:00', $late->received_at->toDateTimeString());
-        Mail::assertQueued(PostalEntryLogged::class, fn ($m) => $m->entry->is($late) && $m->hasTo('alex@example.com'));
-    }
-
-    public function test_received_48h01m_before_close_is_accepted(): void
-    {
-        Mail::fake();
-        $c = $this->competition();
-
-        $entry = $this->postalEntry($c, '2026-12-22 17:59:00');
+        $entry = $this->postalEntry($c, '2026-12-24 17:59:00');
 
         $this->assertSame('allocated', $entry->status);
         $this->assertNull($entry->rejection_reason);
@@ -95,9 +83,24 @@ class PostalCloseTest extends TestCase
         Mail::assertQueued(PostalEntryLogged::class, fn ($m) => $m->entry->is($entry));
     }
 
-    public function test_exactly_48_hours_before_close_is_accepted(): void
+    public function test_received_48_hours_before_close_is_accepted_the_old_rule_is_gone(): void
     {
-        $this->assertSame('allocated', $this->postalEntry($this->competition(), '2026-12-22 18:00:00')->status);
+        $this->assertSame('allocated', $this->postalEntry($this->competition(), '2026-12-22 18:01:00')->status);
+        $this->assertSame('allocated', $this->postalEntry($this->competition(['slug' => 'two']), '2026-12-24 12:00:00', 'b@example.com')->status);
+    }
+
+    public function test_received_after_the_close_is_rejected(): void
+    {
+        Mail::fake();
+        $c = $this->competition();
+
+        $late = $this->postalEntry($c, '2026-12-24 18:01:00');
+
+        $this->assertSame('rejected', $late->status);
+        $this->assertSame('Received after the competition closed', $late->rejection_reason);
+        $this->assertNull($late->ticket);
+        $this->assertSame('2026-12-24 18:01:00', $late->received_at->toDateTimeString());
+        Mail::assertQueued(PostalEntryLogged::class, fn ($m) => $m->entry->is($late) && $m->hasTo('alex@example.com'));
     }
 
     public function test_after_an_admin_postal_close_the_reason_says_so(): void
@@ -114,34 +117,37 @@ class PostalCloseTest extends TestCase
     {
         $c = $this->competition();
         $in = $this->postalEntry($c, '2026-12-22 09:00:00', 'a@example.com');
-        $out = $this->postalEntry($c, '2026-12-23 09:00:00', 'b@example.com');
+        $out = $this->postalEntry($c, '2026-12-24 18:30:00', 'b@example.com');
 
         $html = (new PostalEntryLogged($in))->render();
         $this->assertStringContainsString('#'.$in->ticket->display(100), $html);
-        $this->assertStringContainsString('at least 48 hours before close: by Tuesday 22 December 2026, 6:00pm', $html);
+        $this->assertStringContainsString('This is the same deadline as online entries. It closes Thursday 24 December 2026, 6:00pm (UK time).', $html);
+        $this->assertStringNotContainsString('48 hours', $html);
         $this->assertStringContainsString('company no. 13330886', $html);
 
         $rejected = new PostalEntryLogged($out);
-        $this->assertStringContainsString('Received less than 48 hours before close', $rejected->render());
+        $this->assertStringContainsString('Received after the competition closed', $rejected->render());
         $content = $rejected->content();
         $text = view($content->text, $content->with)->render();
-        $this->assertStringContainsString('Reason: Received less than 48 hours before close.', $text);
+        $this->assertStringContainsString('Reason: Received after the competition closed.', $text);
         $this->assertStringNotContainsString('<', $text);
     }
 
     public function test_staff_log_the_time_an_envelope_arrived(): void
     {
-        Carbon::setTestNow('2026-12-22 18:30:00');
         $c = $this->competition();
         $staff = User::factory()->create(['role' => 'staff']);
         $entry = ['competitionId' => $c->id, 'name' => 'Sam Lee', 'address' => '2 High St', 'dateOfBirth' => '1990-01-01', 'email' => 'sam@example.com'];
 
-        $this->actingAs($staff)->postJson('/api/admin/postal', $entry + ['receivedOn' => '2026-12-22T17:59:00Z'])
+        // The last post before the close, logged before the close (the draw engine takes no entries after it).
+        Carbon::setTestNow('2026-12-24 17:59:30');
+        $this->actingAs($staff)->postJson('/api/admin/postal', $entry + ['receivedOn' => '2026-12-24T17:59:00Z'])
             ->assertCreated()->assertJsonPath('status', 'allocated');
-        $this->actingAs($staff)->postJson('/api/admin/postal', ['email' => 'kim@example.com'] + $entry + ['receivedOn' => '2026-12-22T18:01:00Z'])
+        Carbon::setTestNow('2026-12-24 18:30:00');
+        $this->actingAs($staff)->postJson('/api/admin/postal', ['email' => 'kim@example.com'] + $entry + ['receivedOn' => '2026-12-24T18:01:00Z'])
             ->assertCreated()->assertJsonPath('status', 'rejected')
-            ->assertJsonPath('message', 'Entry rejected: Received less than 48 hours before close.');
-        $this->actingAs($staff)->postJson('/api/admin/postal', ['email' => 'jo@example.com'] + $entry + ['receivedOn' => '2026-12-23T12:00:00Z'])
+            ->assertJsonPath('message', 'Entry rejected: Received after the competition closed.');
+        $this->actingAs($staff)->postJson('/api/admin/postal', ['email' => 'jo@example.com'] + $entry + ['receivedOn' => '2026-12-25T12:00:00Z'])
             ->assertStatus(422); // in the future
     }
 
@@ -192,7 +198,8 @@ class PostalCloseTest extends TestCase
 
         $this->getJson("/api/competitions/{$c->slug}")
             ->assertOk()
-            ->assertJsonPath('data.postalClosesAt', Carbon::parse('2026-12-22 18:00:00')->toIso8601String());
+            ->assertJsonPath('data.postalClosesAt', Carbon::parse('2026-12-24 18:00:00')->toIso8601String())
+            ->assertJsonPath('data.postalClosesAtCustom', null);
     }
 
     public function test_admin_can_set_a_postal_close_no_later_than_the_close(): void

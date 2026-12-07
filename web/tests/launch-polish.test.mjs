@@ -14,7 +14,7 @@ const base0 = {
   buildVideoUrl: null, verityRef: 'VTY-1', drawMethod: 'physical', postponement: null, status: 'live',
 };
 const PAID = { ...base0, id: 1, slug: 'bmw', title: 'BMW E46 330Ci Clubsport', ticketPrice: 14.95, totalTickets: 750, maxPerPerson: null,
-  bundles: [{ qty: 3, price: 40 }], postalClosesAt: '2026-12-22T19:00:00+00:00', postalEntryEnabled: true, cashAlternative: 5000,
+  bundles: [{ qty: 3, price: 40 }], postalClosesAt: '2026-12-24T19:00:00+00:00', postalEntryEnabled: true, cashAlternative: 5000,
   skillQuestion: { question: 'What does BMW stand for?', options: ['British Motor Works', 'Bayerische Motoren Werke', 'Berlin Motor Wagons'] } };
 const FREE = { ...base0, id: 2, slug: 'engine-table', title: 'Bespoke Built Bedside Engine Table', category: 'merch', ticketPrice: 0, totalTickets: 500,
   maxPerPerson: 1, bundles: [], postalClosesAt: null, postalEntryEnabled: false, cashAlternative: null, skillQuestion: null };
@@ -87,7 +87,7 @@ test('a paid competition page: one short free-route line, no postal address, key
   // Legally required information stays, just secondary: closing date, max entries, the free route and the T&Cs link.
   const terms = html.slice(html.indexOf('data-key-terms'), html.indexOf('</p>', html.indexOf('data-key-terms')));
   assert.ok(terms.includes('Closes 24 December at 19:00') && terms.includes('No limit per person') && terms.includes('href="/terms"'), terms);
-  assert.ok(html.includes('Tuesday 22 December 2026, 7:00pm'), 'the postal deadline is still on the page (Draw details)');
+  assert.ok(html.includes('Thursday 24 December 2026, 7:00pm'), 'the postal deadline (the close) is still on the page (Draw details)');
 });
 
 test('the competition page puts long information in accordions, closed by default', async () => {
@@ -116,8 +116,8 @@ test('the free competition gets no free-route line and no skill question', async
 test('/free-postal-entry has the address and instructions; the footer links to it without the address', async () => {
   const html = await page('/free-postal-entry');
   assert.ok(html.includes(ADDRESS), 'the address');
-  assert.ok(html.includes('One entry per envelope, sent by post with the correct stamp.'), 'one entry per envelope');
-  assert.ok(html.includes('Tuesday 22 December 2026, 7:00pm'), 'the deadline');
+  assert.ok(html.includes('One entry per postcard or envelope.'), 'one entry per postcard or envelope');
+  assert.ok(html.includes('Thursday 24 December 2026, 7:00pm'), 'the deadline: the close');
   const foot = footer(await page('/faqs'));
   assert.ok(foot.includes('<a href="/free-postal-entry">Free postal entry</a>'), 'footer link');
   assert.ok(!foot.includes(ADDRESS), 'no postal address in the footer');
@@ -371,17 +371,17 @@ test('footer payments: official marks on light badges, same size, alt text; "Deb
   }
 });
 
-const POSTAL = ['One entry per envelope, sent by post with the correct stamp. Envelopes containing more than one entry count as one entry.',
+const POSTAL = ['One entry per postcard or envelope. Envelopes containing more than one entry count as one entry.',
   "Hand-delivered, bulk, mass-produced or third-party entries (entries sent on someone else's behalf) aren't accepted.",
-  'If a competition has a maximum per person, online and postal entries count towards the same limit.'];
+  'If a competition has a maximum per person, online and postal entries count towards the same limit.',
+  'Entries must be received before the closing date and time shown on the competition. This is the same deadline as online entries.',
+  "We'll confirm valid postal entries and your ticket numbers by email."];
 test('postal entry rules: the same short bullets on /free-postal-entry and in the T&Cs', async () => {
   const fpe = textOf(await page('/free-postal-entry'));
   const termsHtml = await page('/terms');
   const terms = textOf(termsHtml);
   for (const r of POSTAL) { assert.ok(fpe.includes(r), `page: ${r}`); assert.ok(terms.includes(r), `terms: ${r}`); }
-  assert.ok(fpe.includes('Entries must arrive by the postal deadline shown on the competition.'));
-  assert.ok(terms.includes('Entries must arrive by the postal deadline shown on the competition'));
-  assert.ok(termsHtml.includes('<div class="body"><ul><li>One entry per envelope'), 'a real list, not a list inside a paragraph');
+  assert.ok(termsHtml.includes('<div class="body"><ul><li>One entry per postcard or envelope'), 'a real list, not a list inside a paragraph');
 });
 
 test('FAQ: how many times can I enter', async () => {
@@ -425,13 +425,13 @@ test('/free-postal-entry shows the full address, in order, in the address box, t
   assert.ok(html.includes(`<b>${POSTAL_ADDRESS.join('<br>')}</b>`), 'example envelope');
 });
 
-test('/free-postal-entry: the limits line sits at the top, and the four bullets stay', async () => {
+test('/free-postal-entry: the limits line sits at the top, and the five bullets (as in the T&Cs) stay', async () => {
   const html = await page('/free-postal-entry');
-  const line = '<p class="limits" data-postal-limits>One entry per envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>';
+  const line = '<p class="limits" data-postal-limits>One entry per postcard or envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>';
   assert.ok(html.includes(line), 'the line');
   assert.ok(html.indexOf(line) < html.indexOf('</h1>') + 2000 && html.indexOf(line) < html.indexOf('data-address'), 'in the page header, before the address');
   const rules = html.slice(html.indexOf('<ol class="rules">'), html.indexOf('</ol>', html.indexOf('<ol class="rules">')));
-  assert.equal((rules.match(/<li>/g) ?? []).length, 4, 'four bullets');
+  assert.equal((rules.match(/<li>/g) ?? []).length, 5, 'five bullets');
 });
 
 const PUBLICITY = "If you win, we'll publish your first name, surname and county, and a photo of you with your prize where you've agreed to one, on our website and social media. You can ask us not to publish your name or photo; if you do, we may still have to share these details with the Advertising Standards Authority or another regulator if asked.";
@@ -469,7 +469,7 @@ test('T&Cs: the new sections, in order, with the client wording', async () => {
   ]) assert.ok(t.includes(s), s);
   assert.ok(t.includes("we'll publish your first name, surname and county"), 'the publicity paragraph is kept');
   assert.ok(!t.includes('We will contact the winner'), 'the old first Winners paragraph is replaced');
-  assert.ok(html.includes('Last updated 20 November 2026.'));
+  assert.ok(html.includes('Last updated 7 December 2026.'));
 });
 
 test('privacy policy: providers, transfers, retention, response time, age', async () => {
@@ -516,8 +516,8 @@ test('FAQs: the free postal route is answered once, under "When do postal entrie
   const html = await page('/faqs');
   const answers = faqAnswers(html);
   assert.ok(!('Can I enter for free?' in answers) && !('Does a postal entry have the same chance of winning?' in answers), 'the two questions are gone');
-  assert.equal(answers['When do postal entries close?'].replace(' )', ')'), 'Every paid competition can also be entered free by post (see free postal entry). Postal entries must arrive at least 48 hours before the competition closes; the exact deadline is shown on each competition page. They go into the same draw with the same chance of winning.');
-  assert.ok(html.includes('<details id="free-entry" data-faq><summary>When do postal entries close?</summary><p>Every paid competition can also be entered free by post (see <a href="/free-postal-entry">free postal entry</a>).'), 'inline link, #free-entry id');
+  assert.equal(answers['When do postal entries close?'].replace(' )', ')'), 'Every paid competition can also be entered free by post (see free postal entry), in the same draw with the same chance of winning. Postal entries must be received before the closing date and time shown on the competition page. This is the same deadline as online entries.');
+  assert.ok(html.includes('<details id="free-entry" data-faq><summary>When do postal entries close?</summary><p>Every paid competition can also be entered free by post (see <a href="/free-postal-entry">free postal entry</a>), in the same draw'), 'inline link, #free-entry id');
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.ok(ld.mainEntity.find((e) => e.name === 'When do postal entries close?').acceptedAnswer.text.includes('(see free postal entry)'), 'structured data has plain text');
 });
@@ -556,4 +556,58 @@ test('/verify shows a term amended before opening', async () => {
   const t = textOf(html.slice(html.indexOf('data-amendments')));
   assert.ok(t.includes('Terms amended before opening: max per person set to 150 (was no limit), 22 November 2026'), t.slice(0, 300));
   assert.ok(t.includes('Reason: A limit per person before launch.') && t.includes('Audit record #42'));
+});
+
+// Meta RMG parity: the free postal route has the same deadline as paid entry, and the terms and the Free Postal
+// Entry page describe the same route (address, postage, details, rules) in the same words.
+const PARITY = 'Postal entries must be received before the closing date and time shown on the competition page. This is the same deadline as online entries.';
+const HOW = 'To enter by post, send a postcard, or a letter in a stamped envelope, by ordinary first or second class post to:';
+const INCLUDE = 'Include your full name, postal address, date of birth, email address (and phone number, if you have one), and the name of the competition you are entering. No purchase, recorded delivery or premium-rate service is needed.';
+test('postal parity: the terms clause "How to enter" is the client wording, with the address from Settings', async () => {
+  const html = await page('/terms');
+  const t = textOf(html);
+  const clause = t.slice(t.indexOf('How to enter You can enter'), t.indexOf('. Payment Payment'));
+  for (const s of [
+    'You can enter a paid competition online by buying tickets, or free by post. Both routes have equal standing and the same chance of winning. Free competitions are entered online only, one entry per verified account, and have no postal route.',
+    'Skill question: to enter a paid competition online you must answer a multiple-choice question correctly before you pay.',
+    `Free entry route: every paid competition can also be entered free by post. ${HOW}`,
+    POSTAL_ADDRESS.join(' '), INCLUDE, 'Postal entries:', ...POSTAL,
+  ]) assert.ok(clause.includes(s), s);
+  assert.ok(clause.indexOf('Skill question') < clause.indexOf('Free entry route'), 'the skill question paragraph stays after the first paragraph');
+  assert.ok(html.includes(`<span data-postal-address>${POSTAL_ADDRESS.join('<br />')}</span>`), 'one line each');
+  assert.ok(!/48 hours|postal deadline/i.test(t), 'no 48-hour rule or separate postal deadline');
+  const entry = t.slice(t.indexOf('Your entry Ticket numbers'), t.indexOf('Bundles and pricing Bundles are offered')).replace(/\s*\d+\.\s*$/, '');
+  assert.ok(entry.endsWith("Postal entries are treated as entered on the day they are received. Sell-outs apply equally to online and postal entries: if a competition has sold out before your postal entry is received, it will not be entered."), entry);
+  // Event sales are switched on for the live competitions, so the draw clause keeps "(online, postal and event)".
+  assert.ok(t.includes('drawn at random from all valid entries (online, postal and event)'));
+});
+
+test('postal parity: the Free Postal Entry page matches the terms: address, postage, details, rules and deadline', async () => {
+  const html = await page('/free-postal-entry');
+  const t = textOf(html);
+  const terms = textOf(await page('/terms'));
+  for (const s of [HOW, INCLUDE, ...POSTAL]) { assert.ok(t.includes(s), `page: ${s}`); assert.ok(terms.includes(s), `terms: ${s}`); }
+  assert.ok(html.includes(`<address data-address>${POSTAL_ADDRESS.join('<br>')}</address>`), 'the same address as the terms');
+  assert.ok(t.includes('ordinary first or second class post'), 'postage method');
+  assert.ok(t.includes('No purchase, recorded delivery or premium-rate service is needed.'));
+  assert.ok(t.includes(PARITY), 'How it works, step 03');
+  assert.ok(t.includes('One entry per postcard or envelope'));
+  assert.ok(!/48 hours|question|correct stamp/i.test(textOf(mainOf(html))), 'no 48-hour rule, no question for postal entrants');
+});
+
+test('postal parity: FAQ and competition page; nothing says postal entrants answer the skill question', async () => {
+  const faq = faqAnswers(await page('/faqs'));
+  assert.ok(faq['When do postal entries close?'].endsWith(PARITY));
+  assert.ok(faq['Why is there a question before I pay?'].startsWith('To enter a paid competition online'), 'the skill question is for online entry');
+  const comp = await page(`/competitions/${PAID.slug}`);
+  const ct = textOf(comp);
+  assert.ok(ct.includes(`${PARITY} It closes Thursday 24 December 2026, 7:00pm (UK time).`));
+  assert.ok(!/48 hours/.test(ct));
+  assert.ok(ct.includes('To enter online you answer a multiple-choice question correctly before paying.'), 'online only');
+  for (const path of ['/faqs', '/free-postal-entry', '/terms', `/competitions/${PAID.slug}`]) {
+    assert.ok(!/postal[^.]{0,80}(answer|question)|(answer|question)[^.]{0,80}by post/i.test(textOf(mainOf(await page(path)))), `${path}: no question for postal entrants`);
+  }
+  // The free route sits right under the paid entry panel.
+  const aside = comp.slice(comp.indexOf('id="top-panel"'), comp.indexOf('</aside>'));
+  assert.ok(aside.indexOf('data-enter') < aside.indexOf('Free entry route available') && aside.includes('href="/free-postal-entry"'));
 });

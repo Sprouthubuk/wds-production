@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\Mail;
 /**
  * Free postal entries are logged by staff from the envelopes received. Each valid entry gets ONE
  * ticket number in the same sequence as paid entries, and counts towards the per-person maximum
- * (per entrant: the same person online, by post and at events). Envelopes must be RECEIVED at
- * least 48 hours before closes_at (or by the admin's postal_closes_at override,
- * Competition::postalClosesAt()); later ones are rejected. Either way the entrant gets an email.
+ * (per entrant: the same person online, by post and at events). Envelopes must be RECEIVED by the
+ * time the competition closes, the same deadline as online entries (or by an earlier postal_closes_at an
+ * admin set, Competition::postalClosesAt()); later ones are rejected. Either way the entrant gets an email.
  *
  * Coming soon: an envelope that arrives before the competition opens is logged as "held" (checked, no
  * ticket yet, no Verity call). When the competition opens (CompetitionLauncher::open, the same step that
@@ -148,10 +148,10 @@ class PostalEntryService
             return 'Postal entry not enabled for this competition';
         }
         if (($postalClose = $competition->postalClosesAt()) && $received->gt($postalClose)) {
-            // The 48-hour rule, or the admin's own postal deadline when one was set.
-            return $competition->postal_closes_at
-                ? 'Received after the postal closing date'
-                : Competition::POSTAL_LATE_REASON;
+            // The close (the same deadline as online entries), or an earlier postal deadline an admin set.
+            return $competition->postalClosesWithCompetition()
+                ? Competition::POSTAL_LATE_REASON
+                : 'Received after the postal closing date';
         }
         if (! ResponsiblePlay::isAdult($data['date_of_birth'])) {
             return 'Entrant under 18';

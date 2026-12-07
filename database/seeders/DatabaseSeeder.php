@@ -49,8 +49,8 @@ class DatabaseSeeder extends Seeder
             'cash_alternative_pence' => 500000,
             'opens_at' => ClientDrafts::OPENS_AT, // coming soon until launch (wds:client-drafts sets the same)
             // Confirmed by the client: entries close Thu 24 Dec 2026 at 19:00 UK time (GMT, so UTC), live
-            // draw at 19:30. Postal entries must be received 48 hours before closes_at
-            // (Competition::postalClosesAt()): by 19:00 on Tue 22 Dec.
+            // draw at 19:30. Postal entries must be received by closes_at, the same deadline as online
+            // entries (Competition::postalClosesAt()).
             'closes_at' => '2026-12-24 19:00:00',
             'postal_closes_at' => null,
             'draw_at' => '2026-12-24 19:30:00',
