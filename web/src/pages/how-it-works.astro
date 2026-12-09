@@ -7,7 +7,7 @@ import { prelaunchState } from '../lib/prelaunch';
 const [settings, pre] = await Promise.all([getSettings(), prelaunchState(Astro.locals)]);
 const journey = [
   ['01', 'Entries open', 'Each competition has a fixed, low number of tickets, shown on the page, so you always know your odds.'],
-  ['02', 'Numbers issued in order', 'Online, postal and event entries get the next ticket numbers in sequence from one run.'],
+  ['02', 'Numbers issued in order', 'Online and postal entries get the next ticket numbers in sequence from one run.'],
   ['03', 'Competition closes', 'Entries close at the advertised date and time, or when every ticket is gone.'],
   ['04', 'Live draw', `When the competition closes, the entry list is locked. The winning number is drawn live on ${drawChannels(settings).where} from numbered chips, and the result is recorded so anyone can check it.`],
   ['05', 'Winner verified', 'We contact the winner, check their ID and arrange handover of the prize.'],
@@ -26,7 +26,7 @@ const fair = [
       <div class="section-head"><h2 class="display display--s">Enter in three steps</h2></div>
       <ol class="steps">
         <li><b>01</b><span>Choose your tickets or a bundle</span></li>
-        <li><b>02</b><span>Answer the question and check out securely</span></li>
+        <li><b>02</b><span>Check out securely</span></li>
         <li><b>03</b><span>Your numbers are emailed instantly</span></li>
       </ol>
       <div class="steps-cta">{pre.on ? <a href={pre.href} class="btn">Get first access</a> : <a href="/competitions" class="btn">View competitions</a>}</div>

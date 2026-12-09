@@ -48,6 +48,8 @@ class CompetitionResource extends JsonResource
             'skillQuestion' => ($q = $this->resource->skillQuestion())
                 ? ['question' => $q['question'], 'options' => $q['options']] + ($request->is('api/admin/*') ? ['correct' => $q['correct']] : [])
                 : ($request->is('api/admin/*') && is_array($this->skill_question) ? $this->skill_question : null), // Admin also sees an unfinished draft question
+            // Admin: whether the skill question is asked at all (off: Admin shows no question panel and publishing doesn't need one).
+            'skillQuestionAsked' => $this->when($request->is('api/admin/*'), fn () => \App\Models\Competition::skillQuestionAsked()),
             'drawMethod' => $this->draw_method ?? 'verity',
             'drawTool' => $this->when($request->is('api/admin/*'), fn () => $this->resource->drawTool()),
             // Published on the Verity draw engine: the draw is locked in (null = still a draft).

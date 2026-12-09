@@ -1,11 +1,13 @@
-// Client feedback before launch: the free postal route as one short line (address only on /free-postal-entry), the
-// skill question in the basket and in Admin, the Instagram handle, the sitemap, and the decluttered competition page
+// Client feedback before launch, updated for Meta RMG (Dec 2026): free postal entry as prominent as paid entry (two
+// tabs of the same size on the competition page, a button by every Enter now), no skill question (the API no longer
+// sends one: config raffle.skill_question), the Instagram handle, the sitemap, and the decluttered competition page
 // (long information in closed accordions). Run: npm test (after a build).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const base0 = {
   strapline: 'Estoril Blue', category: 'cars', badge: null, images: [{ src: '/images/e46-clubsport-34.jpg', alt: 'BMW' }], description: ['A Clubsport.'],
@@ -15,14 +17,15 @@ const base0 = {
 };
 const PAID = { ...base0, id: 1, slug: 'bmw', title: 'BMW E46 330Ci Clubsport', ticketPrice: 14.95, totalTickets: 750, maxPerPerson: null,
   bundles: [{ qty: 3, price: 40 }], postalClosesAt: '2026-12-24T19:00:00+00:00', postalEntryEnabled: true, cashAlternative: 5000,
-  skillQuestion: { question: 'What does BMW stand for?', options: ['British Motor Works', 'Bayerische Motoren Werke', 'Berlin Motor Wagons'] } };
+  skillQuestion: null }; // the skill question is off (config raffle.skill_question): the API sends none
 const FREE = { ...base0, id: 2, slug: 'engine-table', title: 'Bespoke Built Bedside Engine Table', category: 'merch', ticketPrice: 0, totalTickets: 500,
   maxPerPerson: 1, bundles: [], postalClosesAt: null, postalEntryEnabled: false, cashAlternative: null, skillQuestion: null };
 // Per-person maximum: the signed-in customer 'holder' already holds 20 of 150, 'full' holds all of them.
 const CAPPED = { ...PAID, id: 4, slug: 'capped', title: 'Capped car', maxPerPerson: 150 };
 const HELD = { 'Bearer holder': 20, 'Bearer full': 150, 'Bearer none': 0 };
 const ADMIN = { id: 1, firstName: 'Jo', lastName: 'Admin', email: 'jo@example.com', isAdmin: true, isStaff: true };
-const DRAFT = { ...PAID, id: 3, slug: 'coilovers', title: 'BC Racing BR Series Coilovers', status: 'draft', verityRef: null, ticketPrice: 5,
+// A draft still holding a saved question (Admin sees what's stored), with the question switched off (skillQuestionAsked).
+const DRAFT = { ...PAID, id: 3, skillQuestionAsked: false, slug: 'coilovers', title: 'BC Racing BR Series Coilovers', status: 'draft', verityRef: null, ticketPrice: 5,
   skillQuestion: { question: 'What part of a car do coilovers replace?', options: ['The brakes', 'The exhaust', 'The suspension (springs and dampers)', 'The gearbox'], correct: 2 } };
 const CERT = { competition: 'Capped car', reference: 'WDS-TJ7XVR', method: 'external', externalKind: 'physical', winningTicket: '0004', winners: [], redrawsPending: [], entriesCount: 5,
   amendments: [{ summary: 'Terms amended before opening: max per person set to 150', from: null, to: 150, reason: 'A limit per person before launch.', at: '2026-11-22T12:00:00Z', seq: 42, hash: 'ab'.repeat(32) }] };
@@ -79,11 +82,27 @@ const page = async (path, cookie) => {
 };
 const footer = (html) => html.slice(html.indexOf('<footer'));
 
-test('a paid competition page: one short free-route line, no postal address, key terms kept', async () => {
+test('a paid competition page: ONLINE ENTRY and FREE POSTAL ENTRY tabs of the same size under the sold bar, key terms kept', async () => {
   const html = await page(`/competitions/${PAID.slug}`);
-  assert.ok(html.includes('Free entry route available – see <a href="/free-postal-entry">free postal entry</a>'), 'the short line');
-  assert.ok(!html.includes(ADDRESS), 'no postal address on the competition page (footer included)');
-  assert.ok(!html.includes('How to enter by post'), 'no postal box');
+  const panel = html.slice(html.indexOf('id="top-panel"'), html.indexOf('</aside>'));
+  const tabs = panel.slice(panel.indexOf('data-entry-tabs'), panel.indexOf('</div>', panel.indexOf('data-entry-tabs')));
+  assert.match(tabs, /<button type="button" class="etab etab--online" role="tab"[^>]*aria-selected="true"[^>]*><svg[^>]*>.*?<\/svg><span>Online entry<\/span><\/button>/s, 'online tab, ticket icon');
+  assert.match(tabs, /<button type="button" class="etab etab--postal" role="tab"[^>]*aria-selected="false"[^>]*><svg[^>]*>.*?<\/svg><span>Free postal entry<\/span><\/button>/s, 'postal tab, envelope icon');
+  assert.ok(panel.indexOf('role="progressbar"') < panel.indexOf('data-entry-tabs') && panel.indexOf('data-entry-tabs') < panel.indexOf('data-pack='), 'under the sold bar, above the ticket selector');
+  assert.ok(!panel.slice(panel.indexOf('</div>', panel.indexOf('role="progressbar"')), panel.indexOf('data-entry-tabs')).includes('class="countdown"'), 'directly under the progress bar');
+  // Same width, height, font, size and weight: two equal grid columns and one rule for both tabs; only the fill differs.
+  const src = readFileSync(fileURLToPath(new URL('../src/components/EntryPanel.astro', import.meta.url)), 'utf8');
+  assert.match(src, /\.entry-tabs \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(src, /\.etab \{[^}]*min-height: 58px;[^}]*font-size: 14px; font-weight: 700;/);
+  assert.match(src, /\.etab--online \{ background: #fff; color: #000; \}/);
+  assert.match(src, /\.etab--postal \{ background: transparent; color: #fff; \}/);
+  assert.ok(!/\.etab--(online|postal) \{[^}]*(height|font|padding|width)/.test(src), 'no size or font differences between the two');
+  // The postal tab: the instructions, with this competition's closing date and time.
+  const pane = panel.slice(panel.indexOf('data-pane="postal"'), panel.indexOf('data-pane="online"'));
+  assert.ok(pane.includes(' hidden') && pane.includes(ADDRESS) && pane.includes('Thursday 24 December 2026, 7:00pm (UK time)'), 'postal instructions in the tab');
+  assert.ok(panel.includes('Prefer not to pay? <a href="/free-postal-entry">Free postal entry route</a>'), 'reminder under Enter');
+  assert.ok(panel.indexOf('data-enter') < panel.indexOf('Prefer not to pay?'));
+  assert.ok(panel.includes('<span class="label">Free postal entry</span><b>Free</b>'), 'next to the ticket price');
   // Legally required information stays, just secondary: closing date, max entries, the free route and the T&Cs link.
   const terms = html.slice(html.indexOf('data-key-terms'), html.indexOf('</p>', html.indexOf('data-key-terms')));
   assert.ok(terms.includes('Closes 24 December at 19:00') && terms.includes('No limit per person') && terms.includes('href="/terms"'), terms);
@@ -102,7 +121,7 @@ test('the competition page puts long information in accordions, closed by defaul
   assert.ok(html.indexOf('data-main') < html.indexOf('data-more-info'), 'photo first');
   assert.ok(html.includes('drawn live by hand from numbered tokens'), 'draw method');
   assert.ok(html.includes('The winner can choose £5,000 cash instead'), 'cash alternative');
-  assert.ok(html.includes('answer a multiple-choice question correctly before paying'), 'the skill question in the terms summary');
+  assert.ok(!html.includes('multiple-choice question'), 'no skill question in the terms summary');
   assert.ok(html.includes('href="https://www.instagram.com/wds_competitions/"'), 'Instagram link');
   assert.ok(!mainOf(html).includes('wds_originals'), 'the draw copy names @wds_competitions only (wds_originals is just a footer social link)');
 });
@@ -123,11 +142,12 @@ test('/free-postal-entry has the address and instructions; the footer links to i
   assert.ok(!foot.includes(ADDRESS), 'no postal address in the footer');
 });
 
-test('the T&Cs keep the free-entry clause, point to /free-postal-entry and mention the skill question; the FAQs explain it', async () => {
+test('the T&Cs keep the free-entry clause and point to /free-postal-entry; no skill question in the T&Cs or FAQs', async () => {
   const terms = await page('/terms');
-  assert.ok(terms.includes('Skill question: to enter a paid competition online you must answer a multiple-choice question correctly'));
+  assert.ok(!/skill|multiple-choice|question|answer/i.test(textOf(mainOf(terms))), 'no skill question, question or answer left in the terms');
   assert.ok(terms.includes('Free entry route: every paid competition can also be entered free by post') && terms.includes('href="/free-postal-entry"'));
-  assert.ok((await page('/faqs')).includes('Why is there a question before I pay?'));
+  const faqs = await page('/faqs');
+  assert.ok(!faqs.includes('Why is there a question before I pay?') && !/multiple-choice/i.test(faqs));
 });
 
 test('the sitemap lists /free-postal-entry and the competitions; robots.txt points to it', async () => {
@@ -141,44 +161,46 @@ test('the sitemap lists /free-postal-entry and the competitions; robots.txt poin
   assert.ok(robots.includes('Sitemap: https://wdscompetitions.co.uk/sitemap.xml') && robots.includes('Disallow: /admin'));
 });
 
-test('the basket has the skill question area and sends the answers to checkout', async () => {
+test('the basket asks no question (the API sends none), and offers the free postal route by the payment button', async () => {
   const html = await page('/basket');
-  assert.ok(html.includes('data-skill') && html.includes('Answer the question'));
+  const main = mainOf(html);
+  assert.ok(!/Answer the question|multiple-choice/.test(main.replace(/<script[\s\S]*?<\/script>/g, '')), 'no question wording on the page');
+  assert.ok(/<div class="skill stack" data-skill hidden>\s*<div class="stack" style="gap: 6px" data-skill-head><\/div>/.test(main), 'the (kept) question block is empty and hidden');
+  assert.ok(main.indexOf('data-submit') < main.indexOf('Prefer not to pay? <a href="/free-postal-entry">Free postal entry route</a>'), 'under the payment button');
 });
 
-test('admin: the skill question is editable on a draft and shown in the publish confirm', async () => {
+test('admin: with the skill question off, no question panel, and publishing doesn\'t need one', async () => {
   const html = await page(`/admin/competitions/${DRAFT.id}`, 'wds_admin=admin');
-  assert.ok(html.includes('name="sqQuestion"') && html.includes('value="What part of a car do coilovers replace?"'));
-  assert.ok(html.includes('value="The suspension (springs and dampers)"'));
-  assert.match(html, /name="sqCorrect" value="2" checked/);
-  assert.ok(html.includes('maximum per person and skill question are fixed'));
-  assert.ok(html.includes('Skill question: &quot;What part of a car do coilovers replace?&quot; (correct answer: &quot;The suspension (springs and dampers)&quot;)'), 'in the confirm');
+  assert.ok(!html.includes('name="sqQuestion"') && !html.includes('data-skill-panel'), 'no panel');
+  assert.ok(html.includes('maximum per person are fixed') && !html.includes('and skill question are fixed'));
+  assert.ok(!html.includes('Add the skill question'), 'not required to publish');
+  assert.ok(!/<button class="btn"[^>]*disabled[^>]*data-admin-action="\/api\/admin\/competitions\/3\/publish"/.test(html), 'Publish is enabled');
 });
 
-test('legal minimum: a paid competition page links to /free-postal-entry under Enter, and the footer keeps the link', async () => {
+test('a paid competition page links to /free-postal-entry under Enter, and the footer keeps the link', async () => {
   const html = await page(`/competitions/${PAID.slug}`);
-  assert.match(html, /<p class="free-route small" data-free-route>Free entry route available – see <a href="\/free-postal-entry">free postal entry<\/a><\/p>/, 'the small free-route line');
+  assert.match(html, /<p class="postal-reminder" data-free-route>Prefer not to pay\? <a href="\/free-postal-entry">Free postal entry route<\/a><\/p>/, 'the reminder line');
   assert.ok(footer(html).includes('href="/free-postal-entry"'), 'footer Help link');
   assert.ok(html.includes('href="/terms"'), 'T&Cs link');
   assert.ok(footer(await page('/')).includes('href="/free-postal-entry"'), 'footer link on every page');
   assert.match(await page('/terms'), /href="\/free-postal-entry"/, 'the T&Cs clause links to it');
 });
 
-test('buying is the focus: no postal promotion in the header, menu, home or competition page', async () => {
-  for (const path of ['/', `/competitions/${PAID.slug}`, '/how-it-works', '/competitions', '/winners', '/basket']) {
+test('Meta RMG: wherever Enter now or a ticket price appears, free postal entry is there too, as prominently', async () => {
+  // Competition cards (home and /competitions): Enter now and Free postal entry side by side, the same size.
+  for (const path of ['/', '/competitions']) {
     const html = await page(path);
-    const head = html.slice(0, html.indexOf('<main'));
-    assert.ok(!head.includes('/free-postal-entry'), `${path}: no Free postal entry in the header or menu`);
-    assert.ok(!/free postal entry on every paid competition/i.test(html), `${path}: no "on every paid competition" banner`);
-    // (The basket's terms tick-box and the competition's Terms summary may say "enter free by post": that's the legal minimum.)
-    assert.ok(!/>Enter free by post|<strong>Free<\/strong> by post|Two ways to enter|>Option [AB12]</.test(html), `${path}: no postal option cards or buttons`);
-    assert.ok(!/class="btn[^"]*"[^>]*href="\/free-postal-entry"|href="\/free-postal-entry"[^>]*class="btn/.test(html), `${path}: never a button to the postal page`);
+    assert.ok(html.includes('<strong>Free</strong> by post'), `${path}: next to the price`);
+    assert.match(html, /<div class="enter-2"><a href="\/competitions\/bmw" class="btn btn--block">Enter now<\/a><a href="\/competitions\/bmw#free-postal-entry" class="btn btn--block btn--outline" data-free-route>Free postal entry<\/a><\/div>/, `${path}: card buttons`);
   }
+  // The free competition has no postal route, so no postal button.
+  assert.ok(!(await page('/competitions')).includes('/competitions/engine-table#free-postal-entry'));
+  // Competition page sticky bar: Enter and Free postal entry, the same size.
+  const comp = await page(`/competitions/${PAID.slug}`);
+  assert.match(comp, /<div class="sb-btns sb-btns--2"><a href="#top-panel" class="btn" data-scroll-panel>Enter · from £14\.95<\/a><a href="#free-postal-entry" class="btn btn--outline" data-scroll-panel>Free postal entry<\/a><\/div>/);
   const home = await page('/');
   assert.ok(home.includes('<strong>Bundle deals</strong><br>Multi-buy ticket bundles') || home.includes('<strong>Bundle deals</strong><br />Multi-buy ticket bundles'), 'item 04 is bundle deals');
-  assert.ok(home.includes('Enter in three steps') && home.includes('Answer the question and check out securely') && /<div class="steps-cta"[^>]*><a href="\/competitions"[^>]*>View competitions/.test(home), 'one 3-step how it works with a competitions CTA');
-  const comp = await page(`/competitions/${PAID.slug}`);
-  assert.ok(!/By post/.test(comp), 'no "By post: Free" price next to the ticket price');
+  assert.ok(home.includes('Enter in three steps') && home.includes('<span>Check out securely</span>') && /<div class="steps-cta"[^>]*><a href="\/competitions"[^>]*>View competitions/.test(home), 'one 3-step how it works with a competitions CTA');
 });
 
 const DEFAULTS = ['Ticket bundles available', 'Low ticket numbers, better odds', 'Numbers emailed instantly', 'Drawn live on Instagram @wds_competitions'];
@@ -373,7 +395,7 @@ test('footer payments: official marks on light badges, same size, alt text; "Deb
 
 const POSTAL = ['One entry per postcard or envelope. Envelopes containing more than one entry count as one entry.',
   "Hand-delivered, bulk, mass-produced or third-party entries (entries sent on someone else's behalf) aren't accepted.",
-  'If a competition has a maximum per person, online and postal entries count towards the same limit.',
+  'If a competition has a maximum number of entries per person, paid and postal entries count towards the same limit.',
   'Entries must be received before the closing date and time shown on the competition. This is the same deadline as online entries.',
   "We'll confirm valid postal entries and your ticket numbers by email."];
 test('postal entry rules: the same short bullets on /free-postal-entry and in the T&Cs', async () => {
@@ -385,7 +407,7 @@ test('postal entry rules: the same short bullets on /free-postal-entry and in th
 });
 
 test('FAQ: how many times can I enter', async () => {
-  assert.equal(faqAnswers(await page('/faqs'))['How many times can I enter?'], "If a competition has a maximum per person, it's shown on the competition page, and online and postal entries count towards it. Otherwise you can enter as many times as you like, as long as tickets remain available.");
+  assert.equal(faqAnswers(await page('/faqs'))['How many times can I enter?'], "If a competition has a maximum number of entries per person, it's shown on the competition page. Paid and postal entries count towards the same limit. Otherwise you can enter as many times as you like, as long as tickets remain available.");
 });
 
 test('verify page: plain-English draw explanation, no A/B or drand jargon; the lookup box and draws list stay', async () => {
@@ -425,11 +447,9 @@ test('/free-postal-entry shows the full address, in order, in the address box, t
   assert.ok(html.includes(`<b>${POSTAL_ADDRESS.join('<br>')}</b>`), 'example envelope');
 });
 
-test('/free-postal-entry: the limits line sits at the top, and the five bullets (as in the T&Cs) stay', async () => {
+test('/free-postal-entry: the one-limit line, and the five bullets (as in the T&Cs) stay', async () => {
   const html = await page('/free-postal-entry');
-  const line = '<p class="limits" data-postal-limits>One entry per postcard or envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>';
-  assert.ok(html.includes(line), 'the line');
-  assert.ok(html.indexOf(line) < html.indexOf('</h1>') + 2000 && html.indexOf(line) < html.indexOf('data-address'), 'in the page header, before the address');
+  assert.ok(html.includes('<p class="limit" data-postal-limit>If a competition has a maximum number of entries per person, paid and postal entries count towards the same limit.</p>'), 'the line');
   const rules = html.slice(html.indexOf('<ol class="rules">'), html.indexOf('</ol>', html.indexOf('<ol class="rules">')));
   assert.equal((rules.match(/<li>/g) ?? []).length, 5, 'five bullets');
 });
@@ -469,7 +489,7 @@ test('T&Cs: the new sections, in order, with the client wording', async () => {
   ]) assert.ok(t.includes(s), s);
   assert.ok(t.includes("we'll publish your first name, surname and county"), 'the publicity paragraph is kept');
   assert.ok(!t.includes('We will contact the winner'), 'the old first Winners paragraph is replaced');
-  assert.ok(html.includes('Last updated 7 December 2026.'));
+  assert.ok(html.includes('Last updated 9 December 2026.'));
 });
 
 test('privacy policy: providers, transfers, retention, response time, age', async () => {
@@ -569,45 +589,58 @@ test('postal parity: the terms clause "How to enter" is the client wording, with
   const clause = t.slice(t.indexOf('How to enter You can enter'), t.indexOf('. Payment Payment'));
   for (const s of [
     'You can enter a paid competition online by buying tickets, or free by post. Both routes have equal standing and the same chance of winning. Free competitions are entered online only, one entry per verified account, and have no postal route.',
-    'Skill question: to enter a paid competition online you must answer a multiple-choice question correctly before you pay.',
     `Free entry route: every paid competition can also be entered free by post. ${HOW}`,
     POSTAL_ADDRESS.join(' '), INCLUDE, 'Postal entries:', ...POSTAL,
   ]) assert.ok(clause.includes(s), s);
-  assert.ok(clause.indexOf('Skill question') < clause.indexOf('Free entry route'), 'the skill question paragraph stays after the first paragraph');
+  assert.ok(!/skill|question|multiple-choice|answer/i.test(t), 'no skill question anywhere in the terms');
   assert.ok(html.includes(`<span data-postal-address>${POSTAL_ADDRESS.join('<br />')}</span>`), 'one line each');
   assert.ok(!/48 hours|postal deadline/i.test(t), 'no 48-hour rule or separate postal deadline');
   const entry = t.slice(t.indexOf('Your entry Ticket numbers'), t.indexOf('Bundles and pricing Bundles are offered')).replace(/\s*\d+\.\s*$/, '');
   assert.ok(entry.endsWith("Postal entries are treated as entered on the day they are received. Sell-outs apply equally to online and postal entries: if a competition has sold out before your postal entry is received, it will not be entered."), entry);
-  // Event sales are switched on for the live competitions, so the draw clause keeps "(online, postal and event)".
-  assert.ok(t.includes('drawn at random from all valid entries (online, postal and event)'));
+  // Clause 10, The draw: online and postal entries only (no event wording).
+  assert.ok(t.includes('drawn at random from all valid entries (online and postal), live on'));
+  assert.ok(!/\bevent\b/i.test(t), 'no "event" entries in the terms');
 });
 
-test('postal parity: the Free Postal Entry page matches the terms: address, postage, details, rules and deadline', async () => {
+// The free postal entry instructions (client wording, Dec 2026): word for word on the competition page's tab and the
+// Free Postal Entry page.
+const TAB = ['Send your entry to:', ...POSTAL_ADDRESS, 'By Royal Mail first or second class post. Hand-delivered entries are not accepted.',
+  'Include:', 'The competition name', 'Your full name and full postal address', 'Your date of birth', 'Your email address (and phone number, if you have one)',
+  'One entry per envelope.', 'Closing deadline: your entry must arrive before the competition closes, at the same closing date and time as online entries.',
+  'If a competition has a maximum number of entries per person, paid and postal entries count towards the same limit.'];
+const block = (html) => { const i = html.indexOf('>', html.indexOf('data-postal-entry')) + 1; return textOf(html.slice(i, html.indexOf('data-postal-limit', i) + 300)).trim(); };
+test('postal parity: the competition page tab, the Free Postal Entry page and the terms say the same about the postal route', async () => {
   const html = await page('/free-postal-entry');
   const t = textOf(html);
   const terms = textOf(await page('/terms'));
-  for (const s of [HOW, INCLUDE, ...POSTAL]) { assert.ok(t.includes(s), `page: ${s}`); assert.ok(terms.includes(s), `terms: ${s}`); }
-  assert.ok(html.includes(`<address data-address>${POSTAL_ADDRESS.join('<br>')}</address>`), 'the same address as the terms');
-  assert.ok(t.includes('ordinary first or second class post'), 'postage method');
-  assert.ok(t.includes('No purchase, recorded delivery or premium-rate service is needed.'));
+  const comp = await page(`/competitions/${PAID.slug}`);
+  const tab = block(comp.slice(comp.indexOf('data-pane="postal"')));
+  const fpe = block(html);
+  assert.ok(tab.startsWith('Enter this competition for free by post. Postal entries go into the same draw with the same chance of winning as online entries.'), tab.slice(0, 200));
+  assert.ok(fpe.startsWith('Enter any of our paid competitions for free by post. Postal entries go into the same draw with the same chance of winning as online entries.'), fpe.slice(0, 200));
+  for (const s of TAB) { assert.ok(tab.includes(s), `tab: ${s}`); assert.ok(fpe.includes(s), `page: ${s}`); }
+  assert.ok(tab.includes('Thursday 24 December 2026, 7:00pm (UK time)') && fpe.includes('BMW E46 330Ci Clubsport: Thursday 24 December 2026, 7:00pm (UK time)'), 'the actual closing date and time');
+  // The terms: the same address, postage, details, limit and deadline, and the five bullets on the page too.
+  for (const s of [HOW, INCLUDE, ...POSTAL]) assert.ok(terms.includes(s), `terms: ${s}`);
+  for (const s of POSTAL) assert.ok(t.includes(s), `page rules: ${s}`);
+  assert.ok(terms.includes(POSTAL_ADDRESS.join(' ')), 'the same address in the terms');
   assert.ok(t.includes(PARITY), 'How it works, step 03');
-  assert.ok(t.includes('One entry per postcard or envelope'));
   assert.ok(!/48 hours|question|correct stamp/i.test(textOf(mainOf(html))), 'no 48-hour rule, no question for postal entrants');
 });
 
 test('postal parity: FAQ and competition page; nothing says postal entrants answer the skill question', async () => {
   const faq = faqAnswers(await page('/faqs'));
   assert.ok(faq['When do postal entries close?'].endsWith(PARITY));
-  assert.ok(faq['Why is there a question before I pay?'].startsWith('To enter a paid competition online'), 'the skill question is for online entry');
+  assert.ok(!('Why is there a question before I pay?' in faq), 'no skill question FAQ');
   const comp = await page(`/competitions/${PAID.slug}`);
   const ct = textOf(comp);
   assert.ok(ct.includes(`${PARITY} It closes Thursday 24 December 2026, 7:00pm (UK time).`));
   assert.ok(!/48 hours/.test(ct));
-  assert.ok(ct.includes('To enter online you answer a multiple-choice question correctly before paying.'), 'online only');
+  assert.ok(!/multiple-choice|skill question/i.test(ct), 'no skill question');
   for (const path of ['/faqs', '/free-postal-entry', '/terms', `/competitions/${PAID.slug}`]) {
     assert.ok(!/postal[^.]{0,80}(answer|question)|(answer|question)[^.]{0,80}by post/i.test(textOf(mainOf(await page(path)))), `${path}: no question for postal entrants`);
   }
-  // The free route sits right under the paid entry panel.
+  // The free route: a tab at the top of the entry panel, and a reminder under Enter.
   const aside = comp.slice(comp.indexOf('id="top-panel"'), comp.indexOf('</aside>'));
-  assert.ok(aside.indexOf('data-enter') < aside.indexOf('Free entry route available') && aside.includes('href="/free-postal-entry"'));
+  assert.ok(aside.indexOf('Free postal entry</span></button>') < aside.indexOf('data-enter') && aside.indexOf('data-enter') < aside.indexOf('Prefer not to pay?'));
 });

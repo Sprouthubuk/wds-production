@@ -13,6 +13,9 @@ use Tests\Concerns\VerityFakes;
 use Tests\TestCase;
 
 /**
+ * The skill question is OFF in production since Dec 2026 (config raffle.skill_question; SkillQuestionOffTest covers
+ * that). The code is kept, so these tests switch it on and check it still works if it's ever asked again.
+ *
  * Paid competitions ask a multiple-choice skill question at checkout, alongside the free postal route:
  *  - the answer is checked on the server when the order is created (never trusted from the browser);
  *  - a wrong or missing answer creates nothing and starts no payment, with a friendly message, and can be retried;
@@ -27,6 +30,7 @@ class SkillQuestionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['raffle.skill_question' => true]);
         $this->fakeVerity();
         Mail::fake();
     }

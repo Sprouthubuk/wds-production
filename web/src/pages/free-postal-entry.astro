@@ -1,7 +1,8 @@
 ---
-import { POSTAL_HOW, POSTAL_INCLUDE, POSTAL_RULE, POSTAL_RULES, hasPostalRoute, postalBy, postalClosesWithCompetition, postalDeadlineSentence, seasonalPostNote } from '../lib/postal';
+import { POSTAL_ENTRY, POSTAL_RULE, POSTAL_RULES, hasPostalRoute, postalBy, postalDeadlineSentence } from '../lib/postal';
 import Layout from '../layouts/Layout.astro';
 import PageHero from '../components/PageHero.astro';
+import PostalEntryInstructions from '../components/PostalEntryInstructions.astro';
 import { getCompetitions, getSettings } from '../lib/api';
 import { postalBeforeOpening } from '../lib/coming-soon';
 
@@ -10,49 +11,23 @@ const address = settings.postalEntryAddress;
 const postalOpen = competitions.filter(hasPostalRoute); // free competitions are online only
 // Live and coming soon: an envelope can be sent before a competition opens (it's counted once entries open).
 const deadlines = postalOpen.filter((c) => (c.status === 'live' || postalBeforeOpening(c)) && postalBy(c));
-// The same details, postage and rules as the terms (clause "How to enter"): web/src/lib/postal.ts.
-const include = ['Your full name', 'Your postal address', 'Your date of birth', 'Your email address (and phone number, if you have one)', 'The name of the competition you are entering, e.g. “BMW E46 330Ci Clubsport”'];
+// The instructions are word for word the competition page's "Free postal entry" tab (PostalEntryInstructions), and
+// the rules are the terms' (clause "How to enter"): web/src/lib/postal.ts.
 const steps = [
   ['01', 'Write your entry', 'Write your details and the competition name (see the list) on a postcard, or on a letter in an envelope.'],
   ['02', 'Post it to us', 'Send it by ordinary first or second class post, with a stamp, to the address shown. No purchase, recorded delivery or premium-rate service is needed.'],
-  ['03', 'Arrive in time', `${POSTAL_RULE} Each competition's closing date and time is listed below and on its page.`],
+  ['03', 'Arrive in time', `${POSTAL_RULE} Each competition's closing date and time is listed above and on its page.`],
   ['04', 'Get your number', 'We give you the next ticket number in sequence and email it to you.'],
 ];
 const rules = POSTAL_RULES;
 ---
 <Layout title="Free postal entry" description="Every paid WDS competition can be entered free by post, with exactly the same chance of winning as online entries.">
-  <PageHero eyebrow="Free entry" title="Enter free by post" intro="Every paid WDS competition can be entered free by post. Postal entries go into the same draw as online entries, with exactly the same chance of winning.">
-    <p class="limits" data-postal-limits>One entry per postcard or envelope. If a competition has a maximum per person, postal and online entries count towards the same limit.</p>
-  </PageHero>
-  {deadlines.length ? (
-    <section class="section section--tight">
-      <div class="container stack" style="gap: 16px">
-        <h2 class="display display--s" style="margin: 0">Postal deadlines</h2>
-        <div class="deadlines">
-          {deadlines.map((c) => (
-            <div class="deadline">
-              <span class="label">{c.title}: must be received {postalClosesWithCompetition(c) ? 'before it closes' : 'by'}</span>
-              <b>{postalBy(c)} <span class="small">(UK time{postalClosesWithCompetition(c) ? ', the same deadline as online entries' : ''})</span></b>
-              {postalBeforeOpening(c) ? <span class="small" data-postal-early>{postalBeforeOpening(c)}</span> : null}
-              {seasonalPostNote(c) ? <span class="small">{seasonalPostNote(c)}</span> : null}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  ) : null}
-  <section class="section">
-    <div class="container row" style="gap: 32px">
+  <PageHero eyebrow="Free entry" title="Enter free by post" intro={POSTAL_ENTRY.introAll} />
+  <section class="section section--tight">
+    <div class="container row" style="gap: 32px; align-items: flex-start">
       <div class="addr-box">
-        <span class="label">Post your entry to</span>
-        <p class="small" style="margin:0" data-postal-how>{POSTAL_HOW}</p>
-        <address data-address>{address.map((l, i) => <>{l}{i < address.length - 1 ? <br /> : null}</>)}</address>
+        <PostalEntryInstructions address={address} competitions={deadlines} headingLevel="h2" />
         <div><button type="button" class="btn" data-copy={address.join(', ')}>Copy address</button></div>
-      </div>
-      <div class="incl">
-        <span class="label">Include on your entry</span>
-        <ul>{include.map((i) => <li>{i}</li>)}</ul>
-        <p class="small muted" style="margin:0" data-postal-include>{POSTAL_INCLUDE}</p>
       </div>
     </div>
   </section>
@@ -88,14 +63,9 @@ const rules = POSTAL_RULES;
 </Layout>
 
 <style>
-  .limits { margin: 0; padding: 12px 16px; border-left: 3px solid #fff; font-size: 16px; font-weight: 700; line-height: 1.5; max-width: 62ch; }
-  .deadlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
-  .deadline { border: 2px solid #fff; padding: 22px 24px; display: flex; flex-direction: column; gap: 8px; }
-  .deadline b { font-size: clamp(22px, 2.4vw, 30px); line-height: 1.2; }
-  .addr-box { flex: 1 1 520px; border: 2px solid #fff; padding: 40px; display: flex; flex-direction: column; gap: 20px; }
-  .addr-box address { font-style: normal; font-size: clamp(22px, 2.6vw, 34px); font-weight: 700; line-height: 1.25; text-transform: uppercase; }
-  .incl { flex: 1 1 380px; border: 1px solid var(--line-2); padding: 40px; display: flex; flex-direction: column; gap: 16px; }
-  .incl ul, .rules { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.9; color: #d0d0d0; }
+  .addr-box { flex: 1 1 520px; max-width: 760px; border: 2px solid #fff; padding: 40px; display: flex; flex-direction: column; gap: 20px; }
+  .addr-box :global(address) { font-size: clamp(22px, 2.6vw, 30px); line-height: 1.25; }
+  .rules { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.9; color: #d0d0d0; }
   .step { border-top: 1px solid #fff; padding-top: 20px; display: flex; flex-direction: column; gap: 12px; }
   .step b { font-size: 44px; line-height: 1; color: #5c5c5c; }
   .step p { margin: 0; }
@@ -104,7 +74,7 @@ const rules = POSTAL_RULES;
   .pc-right { display: flex; flex-direction: column; justify-content: space-between; }
   .pc-right b { font-size: 13px; line-height: 1.6; }
   .stamp { align-self: flex-end; width: 56px; height: 64px; border: 1px dashed #777; display: flex; align-items: center; justify-content: center; font-size: 11px; text-transform: uppercase; }
-  @media (max-width: 600px) { .addr-box, .incl { padding: 24px; } .postcard { grid-template-columns: minmax(0, 1fr); aspect-ratio: auto; } .pc-left { border-right: 0; border-bottom: 1px solid #bbb; padding: 0 0 12px; } }
+  @media (max-width: 600px) { .addr-box { padding: 24px; } .postcard { grid-template-columns: minmax(0, 1fr); aspect-ratio: auto; } .pc-left { border-right: 0; border-bottom: 1px solid #bbb; padding: 0 0 12px; } }
 </style>
 
 <script>

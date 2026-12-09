@@ -26,11 +26,13 @@ Repository admins can bypass this in an emergency; don't, unless the owner says 
 
 ## Business rules
 
-- **Free postal entry, plus a skill question for paid online entries** (client feedback, Nov 2026; this replaces
-  the earlier "no skill question" rule). Every paid competition has free postal entry and a multiple-choice skill
-  question (`competitions.skill_question`) asked in the basket. The answer is checked server-side in
-  `CheckoutService::start` before any order or payment exists, and stored on the order line. It's locked at publish.
-  Free competitions, postal entries and event sales don't ask it.
+- **Free postal entry is the free route, as prominent as paid entry; no skill question** (Meta RMG, Dec 2026; this
+  replaces the Nov 2026 skill question rule). Every paid competition has free postal entry, shown as prominently as
+  online entry (equal-size tabs on the competition page, a button by every "Enter now"). The skill question is
+  switched off by `config('raffle.skill_question')` (false), not deleted: nobody is asked, checkout checks nothing and
+  publishing doesn't need one. Never delete or rewrite what it stored (`competitions.skill_question`,
+  `order_lines.skill_answer`); the draw never reads either. A maximum per person counts paid and postal entries
+  together; there is no separate limit on free entries.
 - **Free postal entry has the same deadline as paid entry** (Meta RMG parity, Dec 2026; this replaces the earlier
   48-hour rule): postal entries must be **received by `closes_at`** (`Competition::postalClosesAt()`). An admin can
   set an earlier `postal_closes_at` per competition, but the default is the close; later envelopes are rejected:

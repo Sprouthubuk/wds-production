@@ -36,6 +36,8 @@ export interface Competition {
   bundles: Bundle[];
   /** Paid competitions: asked at checkout (the API checks the answer). `correct` is only ever sent to Admin. */
   skillQuestion?: { question: string; options: string[]; correct?: number } | null;
+  /** Admin only: whether the skill question is asked at all (API config raffle.skill_question; off since Dec 2026). */
+  skillQuestionAsked?: boolean;
   opensAt: string | null;
   /** Why it can't be entered yet (coming soon), or null. While set the site shows "Notify me when it's live". */
   notOpenYet?: string | null;
