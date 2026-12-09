@@ -1,0 +1,66 @@
+---
+/**
+ * The free postal entry instructions, the same words on the competition page's "Free postal entry" tab and on the
+ * Free Postal Entry page (web/src/lib/postal.ts POSTAL_ENTRY; the terms' clause 4 says the same).
+ * competition: one competition (the tab), with its own closing date and time.
+ * competitions: every competition open for postal entry (the Free Postal Entry page), each with its date and time.
+ */
+import type { Competition } from '../lib/types';
+import { POSTAL_ENTRY, postalBy, postalClosesWithCompetition, seasonalPostNote } from '../lib/postal';
+import { postalBeforeOpening } from '../lib/coming-soon';
+
+interface Props { address: string[]; competition?: Competition; competitions?: Competition[]; headingLevel?: 'h2' | 'h3' }
+const { address, competition, competitions = [], headingLevel = 'h3' } = Astro.props;
+const H = headingLevel;
+const list = competition ? [competition] : competitions.filter((c) => postalBy(c));
+const note = competition ? seasonalPostNote(competition) : list.map(seasonalPostNote).find(Boolean) ?? null;
+---
+<div class="postal-entry" data-postal-entry>
+  <p class="lead" data-postal-intro>{competition ? POSTAL_ENTRY.intro : POSTAL_ENTRY.introAll}</p>
+
+  <div class="block">
+    <H class="h">{POSTAL_ENTRY.sendTo}</H>
+    <address data-address>{address.map((l, i) => <>{l}{i < address.length - 1 ? <br /> : null}</>)}</address>
+    <p data-postal-post>{POSTAL_ENTRY.post}</p>
+  </div>
+
+  <div class="block">
+    <H class="h">Include:</H>
+    <ul data-postal-include-list>{POSTAL_ENTRY.include.map((i) => <li>{i}</li>)}</ul>
+    <p data-postal-one>{POSTAL_ENTRY.onePer}</p>
+  </div>
+
+  <div class="block deadline" data-postal-deadline>
+    <p>{POSTAL_ENTRY.deadline}</p>
+    {list.length ? (
+      <ul class="when">
+        {list.map((c) => (
+          <li>
+            {competition ? null : <span class="name">{c.title}: </span>}
+            {postalClosesWithCompetition(c)
+              ? <b>{postalBy(c)} (UK time)</b>
+              : <span>this competition's postal entries must be received by <b>{postalBy(c)} (UK time)</b></span>}
+            {postalBeforeOpening(c) ? <span class="small muted" data-postal-early> {postalBeforeOpening(c)}</span> : null}
+          </li>
+        ))}
+      </ul>
+    ) : null}
+    {note ? <p class="small muted">{note}</p> : null}
+  </div>
+
+  <p class="limit" data-postal-limit>{POSTAL_ENTRY.limit}</p>
+</div>
+
+<style>
+  .postal-entry { display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.55; }
+  .postal-entry p { margin: 0; }
+  .lead { font-size: 16px; font-weight: 700; }
+  .block { display: flex; flex-direction: column; gap: 8px; }
+  .h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+  address { font-style: normal; font-weight: 700; font-size: 17px; line-height: 1.4; text-transform: uppercase; }
+  ul { margin: 0; padding-left: 20px; }
+  .when { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .when b { font-size: 17px; }
+  .deadline { border-left: 3px solid #fff; padding-left: 14px; }
+  .limit { font-weight: 700; }
+</style>

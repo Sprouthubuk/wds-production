@@ -92,10 +92,10 @@ test('the competitions list shows the coming-soon card', async () => {
 
 test('postal entry before opening: the competition page and the Free Postal Entry page say envelopes count once entries open', async () => {
   const comp = await page(`/competitions/${COMP.slug}`);
-  assert.ok(comp.includes('Free entry route available'), 'the postal route is still offered');
+  assert.match(comp, /Prefer not to pay\? <a href="\/free-postal-entry"[^>]*>Free postal entry route<\/a>/, 'the postal route is still offered');
   assert.ok(comp.includes(EARLY), 'competition page wording');
   const postal = await page('/free-postal-entry');
-  assert.ok(postal.includes('BMW E46 330Ci Clubsport: must be received before it closes'), 'its deadline is listed while coming soon');
+  assert.match(postal, /<span class="name"[^>]*>BMW E46 330Ci Clubsport: <\/span>/, 'its deadline is listed while coming soon');
   assert.ok(postal.includes('Thursday 24 December 2099, 7:00pm'), 'the postal deadline: the close');
   assert.ok(postal.includes(EARLY), 'Free Postal Entry page wording');
 });

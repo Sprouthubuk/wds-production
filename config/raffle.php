@@ -7,6 +7,12 @@ return [
     // Minimum entrant age.
     'minimum_age' => 18,
 
+    // The checkout skill question for paid online entries. OFF since 9 Dec 2026 (Meta RMG: the free postal route is
+    // the free entry route): nobody is asked, checkout doesn't check an answer and Admin doesn't require one to
+    // publish. Nothing stored is changed: competitions.skill_question and order_lines.skill_answer keep what they
+    // hold, and the draw never looked at either. Set true to ask it again (the code is kept).
+    'skill_question' => false,
+
     // Hours before a responsible-play limit INCREASE takes effect (decreases are immediate). Policy: 72 hours.
     'limit_increase_delay_hours' => 72,
 

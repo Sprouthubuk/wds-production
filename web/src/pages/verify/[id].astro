@@ -96,7 +96,7 @@ const facts: [string, string | number | null][] = [
         ) : (
         <ol class="body how">
           <li>When the competition was published, the draw engine committed to a secret seed (its SHA-256 is the commitment above) and fixed the drand round: the first one after the closing time.</li>
-          <li>At the closing time every entry (online, postal and event) was frozen and fingerprinted, and that close was timestamped by an independent timestamp authority, before the drand round existed.</li>
+          <li>At the closing time every entry (online and postal) was frozen and fingerprinted, and that close was timestamped by an independent timestamp authority, before the drand round existed.</li>
           <li>The round's randomness comes from <a href="https://drand.love" rel="noopener">drand</a>, a public randomness network run by independent organisations. Its BLS signature proves nobody chose it.</li>
           <li>The seed, the fingerprint and the round's randomness give the winning ticket. Anyone can re-run it: this page does, and so does the <a href={url}>raw record (JSON)</a> with Verity's open verifiers.</li>
         </ol>

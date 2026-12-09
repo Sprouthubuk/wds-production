@@ -162,11 +162,12 @@ const jsonLd = {
         <span class="eyebrow">Win this {c.category === 'cars' ? 'car' : 'prize'}</span>
         <h1 class="display panel-title">{c.title}</h1>
       </div>
-      <div class="prices"><div><span class="label">{free ? 'Entry' : 'Per ticket'}</span><b>{free ? 'Free' : money(c.ticketPrice)}</b></div></div>
+      <div class={`prices${postal ? ' prices--2' : ''}`}><div><span class="label">{free ? 'Entry' : 'Per ticket'}</span><b>{free ? 'Free' : money(c.ticketPrice)}</b></div>{postal ? <div><span class="label">Free postal entry</span><b>Free</b></div> : null}</div>
       <p class="key-terms small" data-key-terms>{soon && c.opensAt ? <><span>Opens {opensLabel(c.opensAt)}</span> · </> : null}<span>Closes {closesLabel}</span> · <span>{maxLine}</span> · <a href="/terms">T&amp;Cs</a></p>
       {soon ? <NotifyPanel competition={c} signedInAs={me?.email ?? null} />
         : free ? <FreeEntryPanel competition={c} me={me} entered={entered} /> : <EntryPanel competition={c} settings={settings} allowance={allowance} />}
-      {postal ? <p class="free-route small" data-free-route>Free entry route available – see <a href="/free-postal-entry">free postal entry</a></p> : null}
+      {/* Coming soon: no entry panel yet, but envelopes sent now count once it opens. */}
+      {soon && postal ? <p class="postal-reminder" data-free-route>Prefer not to pay? <a href="/free-postal-entry">Free postal entry route</a></p> : null}
     </aside>
   </div>
 
@@ -179,7 +180,7 @@ const jsonLd = {
         ? <div class="sb-btns"><a href="#notify" class="btn" data-scroll-panel>Notify me when it's live</a></div>
         : pre.on
         ? <div class="sb-btns"><a href={pre.href} class="btn">Get first access</a></div>
-        : <div class="sb-btns"><a href="#top-panel" class="btn" data-scroll-panel>{free ? 'Enter free' : <>Enter · from {money(c.ticketPrice)}</>}</a></div>}
+        : <div class={`sb-btns${postal ? ' sb-btns--2' : ''}`}><a href="#top-panel" class="btn" data-scroll-panel>{free ? 'Enter free' : <>Enter · from {money(c.ticketPrice)}</>}</a>{postal ? <a href="#free-postal-entry" class="btn btn--outline" data-scroll-panel>Free postal entry</a> : null}</div>}
     </div>
   </div>
 </Layout>
@@ -202,8 +203,9 @@ const jsonLd = {
   .postponed b { font-size: 17px; line-height: 1.35; }
   .key-terms { margin: -6px 0 0; color: var(--muted-2); line-height: 1.6; }
   .key-terms a { color: #fff; }
-  .free-route a { color: inherit; display: inline-block; padding: 6px 0; margin: -6px 0; } /* a 24px+ tap target; nothing moves */
-  .free-route { margin: 0; font-size: 12px; text-align: center; color: var(--muted-2); }
+  .prices--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .postal-reminder { margin: 0; font-size: 14px; text-align: center; }
+  .postal-reminder a { color: #fff; font-weight: 700; display: inline-block; padding: 6px 0; margin: -6px 0; }
   .thumbs[hidden] { display: none; }
   .more .details { margin-bottom: 18px; }
   .more details > p { margin: 0 0 18px; }
@@ -246,6 +248,8 @@ const jsonLd = {
   .sb-text .small { text-transform: none; }
   .sb-btns { flex: 0 1 420px; }
   .sb-btns .btn { min-height: 48px; font-size: 12px; padding: 0 10px; }
+  .sb-btns--2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* Enter and Free postal entry: the same size */
+  .sb-btns--2 .btn { width: 100%; letter-spacing: 0.06em; text-align: center; line-height: 1.2; }
   @media (max-width: 1000px) {
     .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gallery' 'panel' 'main'; row-gap: 32px; padding-bottom: 64px; }
     .panel { position: static; }
@@ -307,6 +311,8 @@ const jsonLd = {
   });
   document.querySelectorAll<HTMLAnchorElement>('[data-scroll-panel]').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
+    // "Free postal entry" opens the entry panel's postal tab (EntryPanel listens for the hash).
+    if (a.hash === '#free-postal-entry') { history.replaceState(null, '', '#free-postal-entry'); window.dispatchEvent(new HashChangeEvent('hashchange')); }
     document.querySelector('.panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 </script>

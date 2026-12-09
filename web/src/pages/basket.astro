@@ -20,11 +20,9 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
         <div class="left">
           <div class="lines" data-lines></div>
 
+          <!-- The skill question block: empty and hidden unless the API sends a question (config raffle.skill_question, off). -->
           <div class="skill stack" data-skill hidden>
-            <div class="stack" style="gap: 6px">
-              <h2 class="h3">Answer the question</h2>
-              <p class="small muted" style="margin:0">To enter online, answer this question correctly. You can try again if you get it wrong; you won't be charged unless your answer is right.</p>
-            </div>
+            <div class="stack" style="gap: 6px" data-skill-head></div>
             <div class="stack" style="gap: 20px" data-skill-list></div>
           </div>
 
@@ -38,7 +36,6 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
             <div class="field"><label for="b-dob">Date of birth</label><input id="b-dob" name="dob" type="date" required autocomplete="bday" /><span class="hint">You must be 18 or over to enter.</span></div>
             <label class="check" for="b-age"><input id="b-age" name="age" type="checkbox" required />I'm 18 or over and live in the UK.</label>
             <label class="check" for="b-terms"><input id="b-terms" name="terms" type="checkbox" required /><span>I'm 18 or over, I agree to the <a href="/terms">terms &amp; conditions</a>, and I understand my entry is completed when my ticket numbers are issued, so I can't cancel it afterwards.</span></label>
-            <p class="small muted" style="margin:0">You can <a href="/free-postal-entry">enter free by post</a> instead.</p>
             <p class="small muted" style="margin:0">Play responsibly: set a spend limit, take a break or self-exclude in your account. <a href="/responsible-play">Responsible play and support</a></p>
             <label class="check" for="b-mk"><input id="b-mk" name="marketing" type="checkbox" />Email me about new competitions and live draws (optional).</label>
             {!me ? <label class="check" for="b-acc"><input id="b-acc" name="createAccount" type="checkbox" />Create an account so I can see my tickets any time (we'll email you a link to set a password).</label> : null}
@@ -55,6 +52,7 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
           <div class="rows" data-totals></div>
           <p class="alert alert--error" data-error role="alert" hidden></p>
           <button class="btn btn--block btn--lg" type="submit" data-submit>Continue to secure payment →</button>
+          <p class="postal-reminder" data-free-route>Prefer not to pay? <a href="/free-postal-entry">Free postal entry route</a>: every paid competition can be entered free by post, with the same chance of winning.</p>
           <span class="small muted center">You'll pay by debit card, Apple Pay or Google Pay on our payment provider's secure page, then come straight back here for your ticket numbers.</span>
         </aside>
       </form>
@@ -64,6 +62,8 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
 
 <style>
   .layout { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+  .postal-reminder { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; }
+  .postal-reminder a { color: #fff; font-weight: 700; }
   .left { flex: 1.5 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 36px; }
   .summary { flex: 1 1 360px; min-width: 0; border: 1px solid #fff; padding: 28px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 24px; }
   .head-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -136,6 +136,8 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
       skillList.appendChild(fs);
     }
     skillEl.hidden = !skillList.children.length;
+    const head = root.querySelector<HTMLElement>('[data-skill-head]')!;
+    head.innerHTML = skillEl.hidden ? '' : '<h2 class="h3">Answer the question</h2><p class="small muted" style="margin:0">To enter online, answer this question correctly. You can try again if you get it wrong; you won\'t be charged unless your answer is right.</p>';
   }
   if (prefill) {
     (form.elements.namedItem('email') as HTMLInputElement).value = prefill.email || '';

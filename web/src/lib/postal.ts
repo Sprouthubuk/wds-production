@@ -20,10 +20,30 @@ export const POSTAL_INCLUDE = 'Include your full name, postal address, date of b
 export const POSTAL_RULES = [
   'One entry per postcard or envelope. Envelopes containing more than one entry count as one entry.',
   "Hand-delivered, bulk, mass-produced or third-party entries (entries sent on someone else's behalf) aren't accepted.",
-  'If a competition has a maximum per person, online and postal entries count towards the same limit.',
+  'If a competition has a maximum number of entries per person, paid and postal entries count towards the same limit.',
   'Entries must be received before the closing date and time shown on the competition. This is the same deadline as online entries.',
   "We'll confirm valid postal entries and your ticket numbers by email.",
 ];
+
+/** One limit for paid and postal entries together: there is no separate limit on free entries. */
+export const POSTAL_LIMIT = 'If a competition has a maximum number of entries per person, paid and postal entries count towards the same limit.';
+
+/**
+ * The free postal entry instructions (Meta RMG: as prominent as paid entry, and no less favourable), word for word
+ * the same on the competition page's "Free postal entry" tab and the Free Postal Entry page
+ * (components/PostalEntryInstructions.astro). The address comes from Settings. An email address is required
+ * (it identifies the entrant and gets the ticket numbers), as in the terms (POSTAL_INCLUDE).
+ */
+export const POSTAL_ENTRY = {
+  intro: 'Enter this competition for free by post. Postal entries go into the same draw with the same chance of winning as online entries.',
+  introAll: 'Enter any of our paid competitions for free by post. Postal entries go into the same draw with the same chance of winning as online entries.',
+  sendTo: 'Send your entry to:',
+  post: 'By Royal Mail first or second class post. Hand-delivered entries are not accepted.',
+  include: ['The competition name', 'Your full name and full postal address', 'Your date of birth', 'Your email address (and phone number, if you have one)'],
+  onePer: 'One entry per envelope.',
+  deadline: 'Closing deadline: your entry must arrive before the competition closes, at the same closing date and time as online entries.',
+  limit: POSTAL_LIMIT,
+};
 
 /** "Tuesday 22 December 2026, 7:00pm", in UK time (whatever the server's own timezone). Same as Competition::ukDeadline(). */
 export function ukDateTime(iso: string): string {

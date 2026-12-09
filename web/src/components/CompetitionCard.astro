@@ -4,6 +4,7 @@ import type { Competition } from '../lib/types';
 import { money, odds, percentSold, statusLabel } from '../lib/pricing';
 import { countdownParts } from '../lib/countdown';
 import { isComingSoon } from '../lib/coming-soon';
+import { hasPostalRoute } from '../lib/postal';
 interface Props { competition: Competition }
 const { competition: c } = Astro.props;
 const pct = percentSold(c.ticketsSold, c.totalTickets);
@@ -11,6 +12,7 @@ const left = Math.max(0, c.totalTickets - c.ticketsSold);
 const href = `/competitions/${c.slug}`;
 // Coming soon: badge, countdown to the opening, odds, tickets and price; "Notify me" instead of Enter.
 const soon = isComingSoon(c);
+const postal = hasPostalRoute(c); // paid, with free postal entry: shown as prominently as Enter now
 const opensShort = soon && c.opensAt ? new Date(c.opensAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : null;
 const drawDate = c.drawAt ? new Date(c.drawAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : 'To be announced';
 ---
@@ -36,9 +38,14 @@ const drawDate = c.drawAt ? new Date(c.drawAt).toLocaleDateString('en-GB', { day
         <div class="row-between small muted"><span>{left.toLocaleString('en-GB')} left</span><span>{odds(c.totalTickets)} odds</span></div>
       </>
     )}
-    <div class="row-between prices">{c.ticketPrice === 0 ? <span><strong>Free</strong> to enter</span> : <span><strong>{money(c.ticketPrice)}</strong> online</span>}{c.ticketPrice === 0 ? <span>One per person</span> : null}</div>
+    <div class="row-between prices">{c.ticketPrice === 0 ? <span><strong>Free</strong> to enter</span> : <span><strong>{money(c.ticketPrice)}</strong> online</span>}{c.ticketPrice === 0 ? <span>One per person</span> : postal ? <span><strong>Free</strong> by post</span> : null}</div>
     {soon ? (
       <a href={`${href}#notify`} class="btn btn--block notify-btn">Notify me when it's live</a>
+    ) : postal ? (
+      <div class="enter-2">
+        <a href={href} class="btn btn--block">Enter now</a>
+        <a href={`${href}#free-postal-entry`} class="btn btn--block btn--outline" data-free-route>Free postal entry</a>
+      </div>
     ) : (
       <a href={href} class="btn btn--block">{c.ticketPrice === 0 ? 'Enter free' : 'Enter now'}</a>
     )}
@@ -57,5 +64,8 @@ const drawDate = c.drawAt ? new Date(c.drawAt).toLocaleDateString('en-GB', { day
   .cash { margin-top: -6px; }
   .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .prices { font-size: 13px; color: var(--muted-2); }
+  /* Enter now and Free postal entry: side by side, the same size. */
+  .enter-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .enter-2 .btn { width: 100%; padding-left: 6px; padding-right: 6px; letter-spacing: 0.06em; text-align: center; line-height: 1.2; }
   .prices strong { font-size: 22px; color: #fff; }
 </style>

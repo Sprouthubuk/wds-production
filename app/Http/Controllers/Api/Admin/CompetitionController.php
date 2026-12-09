@@ -82,8 +82,9 @@ class CompetitionController extends Controller
         if (! collect($competition->images ?? [])->filter(fn ($i) => ! empty($i['src']))->count()) {
             throw new \App\Exceptions\EntryException('Upload at least one photo of the prize (Photos, then Save) before publishing.');
         }
-        // Paid competitions ask a skill question at checkout; it's locked with the other terms when published.
-        if (! $competition->isFree() && ! $competition->skillQuestion()) {
+        // When the skill question is asked (config raffle.skill_question; off since Dec 2026), a paid competition
+        // needs one before publishing; it's locked with the other terms when published.
+        if (Competition::skillQuestionAsked() && ! $competition->isFree() && ! $competition->skillQuestion()) {
             throw new \App\Exceptions\EntryException('Add the skill question (the question, 3 or 4 answers, and which one is correct), then Save, before publishing. It is locked with the other terms.');
         }
         $wasDue = $competition->opens_at?->toIso8601String();

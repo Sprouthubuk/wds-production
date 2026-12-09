@@ -214,15 +214,25 @@ class Competition extends Model
     public const SKILL_WRONG = "That answer isn't right. Have another look and try again. No payment has been taken.";
 
     /**
+     * Whether paid online entries are asked the skill question at all (config raffle.skill_question). Off: nobody
+     * is asked, nothing is checked and publishing doesn't need one; stored questions and answers are left as they are.
+     */
+    public static function skillQuestionAsked(): bool
+    {
+        return (bool) config('raffle.skill_question', false);
+    }
+
+    /**
      * The checkout skill question (paid competitions only): a question with 3 or 4 answers, one of them correct.
-     * Null on a free competition, or while a draft has none yet (publishing a paid competition requires one).
+     * Null on a free competition, while a draft has none yet, or when the question isn't asked at all
+     * (skillQuestionAsked(); then the saved question stays in skill_question, untouched).
      *
      * @return array{question: string, options: list<string>, correct: int}|null
      */
     public function skillQuestion(): ?array
     {
         $q = $this->skill_question;
-        if ($this->isFree() || ! is_array($q) || trim((string) ($q['question'] ?? '')) === '') {
+        if (! self::skillQuestionAsked() || $this->isFree() || ! is_array($q) || trim((string) ($q['question'] ?? '')) === '') {
             return null;
         }
         $options = array_values(array_map('strval', (array) ($q['options'] ?? [])));
