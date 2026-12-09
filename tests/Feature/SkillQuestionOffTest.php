@@ -92,7 +92,7 @@ class SkillQuestionOffTest extends TestCase
         // Switched off: the same rows, untouched.
         config(['raffle.skill_question' => false]);
         $this->assertEquals($before, $this->snapshot($c), 'no stored question, answer, ticket or Verity entry changed');
-        $this->assertSame(self::skillQ(), $c->fresh()->skill_question, 'the saved question is kept');
+        $this->assertEquals(self::skillQ(), $c->fresh()->skill_question, 'the saved question is kept (MySQL may reorder JSON keys)');
         $this->assertNull($c->fresh()->skillQuestion(), 'but nobody is asked it');
 
         // Nothing sends it to the site any more.
