@@ -10,7 +10,7 @@ interface DrawState {
   closesAt: string | null; ticketsSold: number; totalTickets: number;
   round: number | null; roundCommitted: boolean; roundAt: string | null; roundLate: boolean; commitment: string; method: 'verity' | 'external'; externalKind: 'rng' | 'physical' | null; drawNow: boolean; drawTool: { name: string; url: string } | null; seal: string | null;
   draw: null | { id: number; status: 'prepared' | 'drawn' | 'published' | string; entries: number; entriesHash: string; livestreamUrl: string | null; winningTicket: string | null; winnerName: string | null; drawnAt: string | null; publishedAt: string | null; certificateUrl: string | null; verifyUrl: string | null;
-    winners: { id: number; label: string; ticket: string | null; name: string | null; forfeited: boolean; reason: string | null; note: string | null; canForfeit: boolean }[];
+    winners: { id: number; label: string; ticket: string | null; name: string | null; forfeited: boolean; reason: string | null; note: string | null; canForfeit: boolean; announcedAt: string | null; current: boolean; canSendNow: boolean; canRevealRedraw: boolean }[];
     redrawPending: { number: number; round: number; roundAt: string | null } | null };
   trail: TrailEvent[];
 }
@@ -91,15 +91,28 @@ const stateText = (r: DrawState) => r.status === 'live' ? 'Taking entries' : r.s
       {r.draw?.winners?.length ? (
         <div style="margin-top:12px">
           <h3 class="label" style="margin:0 0 6px">Winners</h3>
-          <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Draw</th><th>Ticket</th><th>Winner</th><th>Status</th><th></th></tr></thead><tbody>
+          <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Draw</th><th>Ticket</th><th>Winner</th><th>Status</th><th>Told</th><th></th></tr></thead><tbody>
             {r.draw.winners.map((w) => (
               <tr>
                 <td>{w.label}</td><td class="mono">#{w.ticket}</td><td>{w.name}</td>
                 <td>{w.forfeited ? <><span class="pill pill--forfeited">forfeited</span><div class="small muted">{w.reason}{w.note ? ` · note: ${w.note}` : ''}</div></> : <span class="pill pill--approved">winner</span>}</td>
+                <td class="small">{w.forfeited ? '—' : w.announcedAt ? <>Announced {when(w.announcedAt)}</> : <span class="muted">Not yet: hidden from the winner and the public</span>}</td>
                 <td>{w.canForfeit ? <ForfeitForm winnerId={w.id} ticket={w.ticket} name={w.name} competition={r.competition} /> : null}</td>
               </tr>
             ))}
           </tbody></table></div>
+          {r.draw.winners.filter((w) => w.canSendNow).map((w) => (
+            <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap;align-items:center" data-error-host>
+              <button class="btn btn--outline" data-admin-action={`/api/admin/winners/${w.id}/announce`} data-confirm={`Send the winner email to ${w.name} (#${w.ticket}) now? It shows the win in their account too. The result stays off the site until you publish it.`} data-reload>Send winner email now</button>
+              <span class="small muted">For when you've phoned the winner but the live is delayed. Publishing still emails them if this hasn't been sent.</span>
+            </div>
+          ))}
+          {r.draw.winners.filter((w) => w.canRevealRedraw).map((w) => (
+            <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap;align-items:center" data-error-host>
+              <button class="btn" data-admin-action={`/api/admin/draws/${r.draw!.id}/reveal-redraw`} data-confirm={`Reveal ${w.label}'s winner, ${w.name} (#${w.ticket})? It goes on the Live draws page and they're emailed.`} data-reload>Reveal redraw winner</button>
+              <span class="small muted">Until then the Live draws page says "Redraw pending" and the winner hasn't been told.</span>
+            </div>
+          ))}
           {r.draw.redrawPending ? <p class="small" style="margin:8px 0 0">Redraw {r.draw.redrawPending.number} is committed to drand round <span class="mono">{r.draw.redrawPending.round}</span>, expected {when(r.draw.redrawPending.roundAt)}. Verity draws it automatically from that round, whatever the original method; the reveal screen counts down to it.</p> : null}
         </div>
       ) : null}

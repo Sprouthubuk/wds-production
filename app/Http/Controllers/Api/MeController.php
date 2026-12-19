@@ -70,10 +70,15 @@ class MeController extends Controller
         $tickets = Ticket::active()->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))
             ->orderBy('number')->get()->groupBy('competition_id');
         $competitions = Competition::whereIn('id', $tickets->keys())->get()->keyBy('id');
-        $wonTicketIds = \App\Models\Winner::whereIn('ticket_id', $tickets->flatten()->pluck('id'))->pluck('ticket_id')->all();
+        // A win shows only once it's announced (DrawService::announce) and not forfeited: never before the reveal.
+        $wonTicketIds = \App\Models\Winner::whereIn('ticket_id', $tickets->flatten()->pluck('id'))
+            ->whereNotNull('announced_at')->whereNull('forfeited_at')->pluck('ticket_id')->all();
+        // "Drawn" only after the reveal (a published draw); until then a drawn competition reads as closed.
+        $revealed = \App\Models\Draw::whereIn('competition_id', $tickets->keys())->where('status', 'published')->pluck('competition_id')->all();
 
-        $data = $tickets->map(function ($group, $cid) use ($competitions, $wonTicketIds) {
+        $data = $tickets->map(function ($group, $cid) use ($competitions, $wonTicketIds, $revealed) {
             $c = $competitions[$cid];
+            $won = $group->pluck('id')->intersect($wonTicketIds)->isNotEmpty();
 
             return [
                 'competition' => $c->title,
@@ -81,10 +86,10 @@ class MeController extends Controller
                 'image' => $c->images[0]['src'] ?? null,
                 'drawAt' => $c->draw_at?->toIso8601String(),
                 'totalTickets' => $c->total_tickets,
-                'status' => $c->status,
+                'status' => $c->status === 'drawn' && ! $won && ! in_array($c->id, $revealed, true) ? 'closed' : $c->status,
                 'online' => $group->where('channel', '!=', 'postal')->map(fn ($t) => $t->display($c->total_tickets))->values(),
                 'postal' => $group->where('channel', 'postal')->map(fn ($t) => $t->display($c->total_tickets))->values(),
-                'won' => $group->pluck('id')->intersect($wonTicketIds)->isNotEmpty(),
+                'won' => $won,
             ];
         })->sortByDesc('drawAt')->values();
 

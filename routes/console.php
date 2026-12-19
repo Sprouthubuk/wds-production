@@ -29,6 +29,9 @@ foreach (app(Scheduler::class)->events() as $event) {
 // verity:check has no alert of its own: email VERITY_ALERT_EMAILS once a day if any row is FAIL
 // (one email per new problem, a reminder every 24 hours while it lasts, an all-clear when fixed).
 Schedule::command('wds:verity-check-alert')->dailyAt('07:00')->timezone('Europe/London');
+// Fallback reveal: publish a drand draw (or reveal a redraw winner) left unrevealed for
+// raffle.draws.auto_reveal_after_hours (default 3; 0 or empty = off). Never an external or physical draw.
+Schedule::command('draws:auto-reveal')->everyFiveMinutes()->withoutOverlapping();
 // Responsible Play Policy: remind admins about winners not contacted within 48 hours of the draw.
 Schedule::command('wds:winner-contact-reminders')->hourly()->withoutOverlapping();
 // Privacy policy: winner ID files are deleted 30 days after the prize is handed over.

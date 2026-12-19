@@ -55,6 +55,11 @@ return [
     'draws' => [
         // The public page where anyone re-checks a draw in their own browser (web/src/pages/verify/[id].astro).
         'verify_page' => rtrim((string) env('FRONTEND_URL', 'http://localhost:4321'), '/').'/verify',
+        // Fallback reveal (draws:auto-reveal, every five minutes): a draw Verity drew on drand that is still
+        // unpublished this many hours later is published and its winner announced; so is a redraw winner not
+        // revealed after this long. Never an external or physical draw (those are recorded at the live).
+        // null or 0 = off.
+        'auto_reveal_after_hours' => ($h = env('DRAW_AUTO_REVEAL_AFTER_HOURS', 3)) === null || $h === '' ? null : (float) $h,
         // End-prize value recorded at publish when a competition has no cash alternative.
         'default_prize_value_pence' => 0,
         // Days a winner has to complete the claim (ID check, contact) before the prize can be forfeited.

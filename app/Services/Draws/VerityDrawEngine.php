@@ -498,7 +498,8 @@ class VerityDrawEngine
      * Every winner of a draw, as shown publicly: the original draw, then Redraw 1, 2 …. A forfeited
      * winner is never removed. It's listed as forfeited with its reason category, by ticket number
      * only (no name: a forfeit reason next to a person's name, published for good, isn't needed to
-     * verify anything).
+     * verify anything). A winner not yet announced is listed by ticket only too: the ticket number is in
+     * Verity's verification record anyway, the name waits for the reveal.
      *
      * @return list<array{label:string, ticket:?string, name:?string, status:string, reason:?string}>
      */
@@ -511,7 +512,8 @@ class VerityDrawEngine
             ->map(fn (Winner $w) => [
                 'label' => $w->redraw_number ? "Redraw {$w->redraw_number}" : 'Original draw',
                 'ticket' => $w->ticket?->display($total),
-                'name' => $w->isForfeited() ? null : $w->display_name,
+                // No name until the win is announced (a redraw on a published draw waits for "Reveal redraw winner").
+                'name' => $w->isForfeited() || ! $w->announced_at ? null : $w->display_name,
                 'status' => $w->isForfeited() ? 'forfeited' : 'winner',
                 'reason' => $w->isForfeited() ? (Winner::forfeitLabel($w->forfeit_category) ?? 'Forfeited under the terms') : null,
             ])->all();

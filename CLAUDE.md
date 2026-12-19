@@ -39,6 +39,13 @@ Repository admins can bypass this in an emergency; don't, unless the owner says 
   "Received after the competition closed". A published competition's postal deadline only moves later, to the close,
   through `competitions:amend-postal-close` (on the audit chain).
 
+- **Nobody hears of a draw win before the reveal** (Dec 2026). Verity draws about a minute after the drand round and
+  `DrawService::sync` mirrors the winner at once, but a win is only shown or emailed once `winners.announced_at` is set,
+  by `DrawService::announce` (once, guarded): at **Publish result**, **Send winner email now**, **Reveal redraw winner**
+  (a redraw on an already-published draw) or `draws:auto-reveal` (drand draws only, after
+  `raffle.draws.auto_reveal_after_hours`, default 3; never external or physical). The account badge, the Live draws
+  list, the winners list and `WinnerNotified` all key off it; "Show on site" is refused until then.
+
 ## Where things are
 
 - `VERITY.md`: how WDS uses the Verity draw engine. `forge/README.md`: servers, deploy, go-live, staging.

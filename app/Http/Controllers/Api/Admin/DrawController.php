@@ -68,6 +68,13 @@ class DrawController extends Controller
                             'note' => $w->forfeit_note,
                             'canForfeit' => $vc->status === 'drawn' && $w->verity_winner_id && ! $w->isForfeited()
                                 && ! \Sprouthub\Verity\Services\Redraws::pending($vc),
+                            // Told yet (email, account, public lists)? Held until the reveal.
+                            'announcedAt' => $w->announced_at?->toIso8601String(),
+                            'current' => $w->ticket_id === $draw->winning_ticket_id && ! $w->isForfeited(),
+                            // "Send winner email now": drawn, not published yet, not told yet.
+                            'canSendNow' => $draw->status === 'drawn' && $w->ticket_id === $draw->winning_ticket_id && ! $w->isForfeited() && ! $w->announced_at,
+                            // "Reveal redraw winner": a redraw on an already-published draw, not revealed yet.
+                            'canRevealRedraw' => $draw->status === 'published' && $w->redraw_number && $w->ticket_id === $draw->winning_ticket_id && ! $w->isForfeited() && ! $w->announced_at,
                         ]),
                     'redrawPending' => ($p = \Sprouthub\Verity\Services\Redraws::pending($vc)) ? [
                         'number' => (int) $p->number,
@@ -136,6 +143,14 @@ class DrawController extends Controller
         $draws->publish($draw);
 
         return response()->json(['message' => 'Result published on the Live draws page, with its certificate.']);
+    }
+
+    /** After a forfeit on a published draw: put the redraw's winner on the Live draws page and email them, once. */
+    public function revealRedraw(Draw $draw, DrawService $draws)
+    {
+        $winner = $draws->revealRedraw($draw);
+
+        return response()->json(['message' => "Redraw {$winner->redraw_number} winner revealed on the Live draws page and emailed."]);
     }
 
     /** Method A, pressed on the livestream: close now; the winner follows about a minute later. */

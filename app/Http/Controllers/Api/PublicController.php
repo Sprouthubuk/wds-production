@@ -153,7 +153,10 @@ class PublicController extends Controller
     public function winners()
     {
         return WinnerResource::collection(
-            Winner::with('ticket', 'competition', 'draw')->where('show_on_site', true)->latest('drawn_at')->get()
+            // Announced, and its draw's result published (or a past winner added by hand, with no draw).
+            Winner::with('ticket', 'competition', 'draw')->where('show_on_site', true)->announced()
+                ->where(fn ($q) => $q->whereNull('draw_id')->orWhereHas('draw', fn ($d) => $d->where('status', 'published')))
+                ->latest('drawn_at')->get()
         );
     }
 
@@ -172,8 +175,9 @@ class PublicController extends Controller
             'id' => $d->id,
             'competition' => $d->competition->title,
             'drawAt' => $d->drawn_at?->toIso8601String() ?? '',
-            'winningTicket' => $d->winningTicket?->display($d->competition->total_tickets),
-            'winner' => Winner::where('draw_id', $d->id)->where('ticket_id', $d->winning_ticket_id)->value('display_name'),
+            // The current winner only once announced: a redraw's winner is held until "Reveal redraw winner".
+            'winningTicket' => ($w = self::announcedWinner($d)) ? $d->winningTicket?->display($d->competition->total_tickets) : null,
+            'winner' => $w?->display_name,
             'certificateUrl' => route('draws.certificate', $d),
             'verifyUrl' => config('raffle.draws.verify_page').'/'.$d->id,
             'drandRound' => $d->beacon_round ? (int) $d->beacon_round : null,
@@ -182,7 +186,7 @@ class PublicController extends Controller
             'externalKind' => ($d->method ?? 'verity') === 'external' ? ($d->competition->drawsPhysically() ? 'physical' : 'rng') : null,
             // No current winner: the winner was forfeited and a redraw is waiting for its drand round, or
             // no redraw was possible and the prize went unawarded.
-            'note' => $d->winning_ticket_id ? null : (self::redrawPending($d) ? 'Redraw pending' : 'Prize unawarded'),
+            'note' => $w ? null : ($d->winning_ticket_id || self::redrawPending($d) ? 'Redraw pending' : 'Prize unawarded'),
             'redraws' => (int) Winner::where('draw_id', $d->id)->whereNotNull('redraw_number')->count(),
         ]);
 
@@ -223,6 +227,13 @@ class PublicController extends Controller
         }
 
         return response()->json(['data' => ['id' => $draw->id, 'reference' => $draw->verity_ref, 'verifyUrl' => config('raffle.draws.verify_page').'/'.$draw->id]]);
+    }
+
+    private static function announcedWinner(Draw $draw): ?Winner
+    {
+        return $draw->winning_ticket_id
+            ? Winner::where('draw_id', $draw->id)->where('ticket_id', $draw->winning_ticket_id)->whereNull('forfeited_at')->whereNotNull('announced_at')->first()
+            : null;
     }
 
     private static function redrawPending(Draw $draw): bool
