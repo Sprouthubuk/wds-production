@@ -25,7 +25,8 @@ use Sprouthub\Verity\Models\Winner as VerityWinner;
  * verity:process-due run, so a missed event is caught up a minute later.
  *
  * The one WDS step left is publish(): the reveal. Until then the certificate is a 404 and nothing
- * public shows the result (Verity's own public routes stay off, VERITY_ROUTES=false).
+ * public shows the result (Verity's own public routes stay off, VERITY_ROUTES=false). Nobody is told
+ * they won before announce() (winners.announced_at): not their account, not the public lists, no email.
  */
 class DrawService
 {
@@ -145,7 +146,7 @@ class DrawService
         ]);
     }
 
-    /** The reveal: puts the result and the certificate on the Live draws page. */
+    /** The reveal: puts the result and the certificate on the Live draws page, and announces the winner. */
     public function publish(Draw $draw): Draw
     {
         $draw = $this->sync($draw->competition) ?? $draw;
@@ -154,13 +155,66 @@ class DrawService
         }
         $draw->update(['status' => 'published', 'published_at' => now()]);
 
-        // The public reveal is when the winner hears from us by email too (the team also phones them).
-        $winner = Winner::with('ticket', 'competition')->where('draw_id', $draw->id)->where('ticket_id', $draw->winning_ticket_id)->first();
-        if ($winner?->ticket?->email) {
-            Mail::to($winner->ticket->email)->queue(new WinnerNotified($winner));
+        // The public reveal is when the winner hears from us by email too (the team also phones them),
+        // unless "Send winner email now" already did. None while a redraw waits for its round.
+        if ($winner = $this->currentWinner($draw)) {
+            $this->announce($winner);
         }
 
         return $draw;
+    }
+
+    /**
+     * Tell the winner (WinnerNotified) and, once the draw is published, the public: the one place a draw
+     * win is announced. Sets winners.announced_at; a second call (or a forfeited winner) does nothing.
+     * Returns whether this call announced it.
+     */
+    public function announce(Winner $winner): bool
+    {
+        if (! $winner->draw_id || $winner->isForfeited()) {
+            return false;
+        }
+        // Claimed atomically, so two overlapping calls can't both send the email.
+        $claimed = Winner::query()->whereKey($winner->id)->whereNull('announced_at')->whereNull('forfeited_at')->update(['announced_at' => now()]);
+        if ($claimed !== 1) {
+            return false;
+        }
+        $winner->refresh()->load('ticket', 'competition');
+        if ($winner->ticket?->email) {
+            Mail::to($winner->ticket->email)->queue(new WinnerNotified($winner));
+        }
+
+        return true;
+    }
+
+    /**
+     * After a forfeit on a published draw, the redraw's winner is held until an admin reveals it ("Reveal
+     * redraw winner") or the auto-reveal does: then it's on the Live draws page and the winner is emailed.
+     */
+    public function revealRedraw(Draw $draw): Winner
+    {
+        $draw = ($draw->verity_ref ? $this->syncRef($draw->verity_ref) : null) ?? $draw;
+        $winner = $this->unrevealedRedraw($draw)
+            ?? throw new EntryException('There is no redraw winner waiting to be revealed for this draw.');
+        $this->announce($winner);
+
+        return $winner->refresh();
+    }
+
+    /** The draw's current winner (the winning ticket, not forfeited), if there is one. */
+    public function currentWinner(Draw $draw): ?Winner
+    {
+        return $draw->winning_ticket_id
+            ? Winner::query()->where('draw_id', $draw->id)->where('ticket_id', $draw->winning_ticket_id)->whereNull('forfeited_at')->latest('id')->first()
+            : null;
+    }
+
+    /** A published draw's current winner who came from a redraw and hasn't been announced yet. */
+    public function unrevealedRedraw(Draw $draw): ?Winner
+    {
+        $winner = $draw->status === 'published' ? $this->currentWinner($draw) : null;
+
+        return $winner && $winner->redraw_number && ! $winner->announced_at ? $winner : null;
     }
 
     public static function displayName(string $name): string

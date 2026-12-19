@@ -4,7 +4,7 @@ import { adminGet, day } from '../../lib/admin';
 import ForfeitForm from '../../components/ForfeitForm.astro';
 interface W { id: number; display_name: string; prize: string; image: string | null; verification: string; handover: string; show_on_site: boolean; drawn_at: string | null; user: { email: string; phone: string | null } | null;
   competition: { title: string } | null; redraw_number: number | null; forfeited_at: string | null; forfeit_label: string | null; forfeit_note: string | null; can_forfeit: boolean;
-  contacted_at: string | null; claim_by: string | null; contact_overdue: boolean }
+  contacted_at: string | null; claim_by: string | null; contact_overdue: boolean; draw_id: number | null; announced_at: string | null }
 const winners = await adminGet<W[]>(Astro.cookies, '/winners');
 ---
 <AdminLayout title="Winners" active="winners">
@@ -20,7 +20,7 @@ const winners = await adminGet<W[]>(Astro.cookies, '/winners');
               <input name="prize" value={w.prize} style="width:200px;background:#000;border:1px solid var(--line-2);padding:7px" aria-label="Prize" />
               <select name="verification" style="background:#000;border:1px solid var(--line-2);padding:7px" aria-label="ID check" disabled={!!w.forfeited_at}>{['awaiting_id', 'to_review', 'approved', 'denied'].map((s) => <option value={s} selected={w.verification === s}>{s.replace('_', ' ')}</option>)}</select>
               <select name="handover" style="background:#000;border:1px solid var(--line-2);padding:7px" aria-label="Handover" disabled={!!w.forfeited_at}>{['not_started', 'contacted', 'booked', 'delivered'].map((s) => <option value={s} selected={w.handover === s}>{s.replace('_', ' ')}</option>)}</select>
-              <label class="check small"><input type="checkbox" name="showOnSite" checked={w.show_on_site} disabled={!!w.forfeited_at} />Show on site</label>
+              <label class="check small" title={w.draw_id && !w.announced_at ? 'Not announced yet: publish the result (or send the winner email) first' : undefined}><input type="checkbox" name="showOnSite" checked={w.show_on_site} disabled={!!w.forfeited_at || (!!w.draw_id && !w.announced_at && !w.show_on_site)} />Show on site{w.draw_id && !w.announced_at && !w.forfeited_at ? <span class="muted"> (after the reveal)</span> : null}</label>
               <button class="btn btn--outline" type="submit">Save</button>
               <span class="small muted">{w.user ? `${w.user.email}${w.user.phone ? ` · ${w.user.phone}` : ''}` : ''} {w.drawn_at ? `· drawn ${day(w.drawn_at)}` : ''}</span>
             </form>

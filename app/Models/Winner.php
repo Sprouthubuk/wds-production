@@ -10,15 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property \Illuminate\Support\Carbon|null $drawn_at
  * @property \Illuminate\Support\Carbon|null $handed_over_at
+ * @property \Illuminate\Support\Carbon|null $announced_at
  */
 class Winner extends Model
 {
     protected $fillable = ['competition_id', 'draw_id', 'ticket_id', 'user_id', 'display_name', 'prize', 'image', 'verification', 'handover', 'show_on_site', 'drawn_at',
-        'verity_winner_id', 'redraw_number', 'forfeited_at', 'forfeit_category', 'forfeit_note', 'forfeited_by', 'contacted_at', 'contact_reminder_sent_at', 'handed_over_at'];
+        'verity_winner_id', 'redraw_number', 'forfeited_at', 'forfeit_category', 'forfeit_note', 'forfeited_by', 'contacted_at', 'contact_reminder_sent_at', 'handed_over_at', 'announced_at'];
 
     protected function casts(): array
     {
-        return ['show_on_site' => 'boolean', 'drawn_at' => 'datetime', 'forfeited_at' => 'datetime', 'contacted_at' => 'datetime', 'contact_reminder_sent_at' => 'datetime', 'handed_over_at' => 'datetime'];
+        return ['show_on_site' => 'boolean', 'drawn_at' => 'datetime', 'forfeited_at' => 'datetime', 'contacted_at' => 'datetime', 'contact_reminder_sent_at' => 'datetime', 'handed_over_at' => 'datetime', 'announced_at' => 'datetime'];
     }
 
     public const CONTACT_WITHIN_HOURS = 48;
@@ -49,6 +50,21 @@ class Winner extends Model
     public function competition(): BelongsTo { return $this->belongsTo(Competition::class); }
     public function ticket(): BelongsTo { return $this->belongsTo(Ticket::class); }
     public function draw(): BelongsTo { return $this->belongsTo(Draw::class); }
+
+    /**
+     * The winner and the public have been told (DrawService::announce: at publish, "Send winner email now",
+     * "Reveal redraw winner" or the auto-reveal). A past winner added by hand has no draw and is never held.
+     */
+    public function isAnnounced(): bool
+    {
+        return $this->draw_id === null || $this->announced_at !== null;
+    }
+
+    /** @param \Illuminate\Database\Eloquent\Builder<Winner> $q */
+    public function scopeAnnounced($q): void
+    {
+        $q->where(fn ($w) => $w->whereNotNull('announced_at')->orWhereNull('draw_id'));
+    }
 
     public function isForfeited(): bool
     {

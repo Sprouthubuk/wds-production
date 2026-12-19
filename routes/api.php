@@ -127,6 +127,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin'])->group(functi
     Route::get('/draws', [Admin\DrawController::class, 'index']);
     Route::get('/draws/{draw}/entries.csv', [Admin\DrawController::class, 'entries']);
     Route::post('/draws/{draw}/publish', [Admin\DrawController::class, 'publish']);
+    Route::post('/draws/{draw}/reveal-redraw', [Admin\DrawController::class, 'revealRedraw']);
     Route::post('/competitions/{competition}/close-now', [Admin\DrawController::class, 'closeNow']);
     Route::post('/competitions/{competition}/close-entries', [Admin\DrawController::class, 'closeEntries']);
     Route::post('/competitions/{competition}/external-result', [Admin\DrawController::class, 'externalResult']);
@@ -140,6 +141,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin'])->group(functi
     // Permanent and public (Verity's audit chain). There is no separate redraw route: a redraw is chosen
     // at the forfeit and committed to a future drand round there and then (protocol R2).
     Route::post('/winners/{winner}/forfeit', [Admin\WinnerController::class, 'forfeit']);
+    Route::post('/winners/{winner}/announce', [Admin\WinnerController::class, 'announce']);   // "Send winner email now"
     Route::post('/winners/{winner}/contacted', [Admin\WinnerController::class, 'contacted']);
     Route::post('/winners/{winner}/image', [Admin\WinnerController::class, 'uploadImage']);
 

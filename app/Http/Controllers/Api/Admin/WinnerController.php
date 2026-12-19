@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Draw;
 use App\Models\Winner;
+use App\Services\DrawService;
 use App\Services\Draws\VerityDrawEngine;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -68,12 +70,32 @@ class WinnerController extends Controller
                 abort(422, 'A forfeited winner cannot be shown on the site as a winner.');
             }
         }
+        if (! empty($data['show_on_site']) && ! $winner->show_on_site && ! $winner->isAnnounced()) {
+            abort(422, "This winner hasn't been announced yet. Publish the result (or send the winner email, or reveal the redraw) before showing them on the site.");
+        }
         if (isset($data['handover']) && $data['handover'] !== 'not_started' && ! $winner->contacted_at) {
             $data['contacted_at'] = now();
         }
         $winner->update($data);
 
         return response()->json($winner);
+    }
+
+    /**
+     * "Send winner email now": the team has phoned the winner but the live is late. Emails the winner and
+     * shows the win in their account; the public result still waits for "Publish result".
+     */
+    public function announce(Winner $winner, DrawService $draws)
+    {
+        $draw = $winner->draw_id ? Draw::find($winner->draw_id) : null;
+        abort_if($winner->isForfeited(), 422, 'This winner was forfeited.');
+        abort_if($winner->announced_at !== null, 422, 'The winner email has already been sent.');
+        abort_if(! $draw || $winner->ticket_id !== $draw->winning_ticket_id, 422, 'Only the current winner of a draw can be sent the winner email.');
+        abort_if($draw->status === 'published', 422, 'This result is already published: use "Reveal redraw winner" on the Draws page.');
+        abort_unless($draw->status === 'drawn', 422, 'The draw hasn\'t run yet.');
+        abort_unless($draws->announce($winner), 422, 'The winner email has already been sent.');
+
+        return response()->json(['message' => 'Winner email sent. The result stays off the site until you publish it.']);
     }
 
     /** "Winner contacted": records when, so the 48-hour reminder stops. */

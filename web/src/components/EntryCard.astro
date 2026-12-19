@@ -6,11 +6,13 @@ interface Props { e: { competition: string; slug: string; image: string; drawAt:
 const { e } = Astro.props;
 const total = e.online.length + e.postal.length;
 const draw = new Date(e.drawAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' });
+// "Winner" and "Drawn" only after the reveal: the API sends won=false and status "closed" until the result is announced.
+const chip = e.won ? 'Winner' : e.status === 'live' ? `Live · draw ${draw}` : e.status === 'drawn' ? 'Drawn' : e.status === 'coming_soon' ? `Opens soon · draw ${draw}` : `Closed · draw ${draw}`;
 ---
 <article class="entry">
   <img src={thumb(e.image)} alt="" loading="lazy" />
   <div class="body">
-    <div class="top"><strong>{e.competition}</strong><span class="chip chip--solid">{e.won ? 'Winner' : e.status === 'live' ? `Live · draw ${draw}` : 'Drawn'}</span></div>
+    <div class="top"><strong>{e.competition}</strong><span class="chip chip--solid">{chip}</span></div>
     <span class="small muted">{total} ticket{total === 1 ? '' : 's'} · your odds {odds(e.totalTickets, total || 1)}</span>
     {e.online.length ? <div class="stack" style="gap: 8px"><span class="label">Online · {e.online.length}</span><div class="chips">{e.online.map((n) => <span class="num">{ticket(n)}</span>)}</div></div> : null}
     {e.postal.length ? <div class="stack" style="gap: 8px"><span class="label">Postal · {e.postal.length}</span><div class="chips postal">{e.postal.map((n) => <span class="num">{ticket(n)}</span>)}</div></div> : null}

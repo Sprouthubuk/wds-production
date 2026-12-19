@@ -37,7 +37,10 @@ class PaymentController extends Controller
      *    from an allowed IP (CASHFLOWS_WEBHOOK_IPS);
      *  - the body is never trusted: the payment's status is always fetched from Cashflows before acting;
      *  - it's idempotent (Cashflows retries for up to a month until it gets a 200): the order only moves once;
-     *  - the reply is 200 with both references. If Cashflows can't be queried, the reply is 503 so it retries.
+     *  - the reply is always 200 with both references and nothing else. A reference is only echoed if it looks
+     *    like one (letters, digits, - and _, 1 to 64 characters), otherwise as "", and a malformed one is
+     *    never looked up. If Cashflows can't be queried the order stays pending and payments:reconcile
+     *    (every five minutes) confirms it, so the reply is still 200.
      */
     public function cashflows(Request $request, PaymentGateway $gateway, CheckoutService $checkout)
     {
@@ -58,13 +61,13 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Cashflows is not the payment driver.'], 404);
         }
 
-        $job = (string) $request->input('paymentJobReference', '');
-        $payment = (string) $request->input('paymentReference', '');
+        $job = self::reference($request->input('paymentJobReference'));
+        $payment = self::reference($request->input('paymentReference'));
         $reply = ['paymentJobReference' => $job, 'paymentReference' => $payment];
-        $type = (string) $request->input('notifyType', '');
+        $type = is_string($t = $request->input('notifyType')) ? mb_substr($t, 0, 64) : '';
 
-        $order = $job === '' ? null : Order::where('payment_job_reference', $job)->first();
-        if (! $order || $payment === '') {
+        $order = $job === '' || $payment === '' ? null : Order::where('payment_job_reference', $job)->first();
+        if (! $order) {
             // Not one of ours (or not about a payment): acknowledge, so it isn't retried for a month.
             Log::warning('Cashflows notification for an unknown payment job', $reply + ['notifyType' => $type]);
 
@@ -84,14 +87,19 @@ class PaymentController extends Controller
                 $checkout->handlePaymentResult($result);
             }
         } catch (Throwable $e) {
-            Log::error('Cashflows notification: status query failed', ['order' => $order->reference, 'error' => $e->getMessage()]);
-
-            return response()->json($reply + ['message' => 'Status check failed; please retry.'], 503);
+            // Acknowledged anyway: the order stays pending and payments:reconcile re-queries it.
+            Log::error('Cashflows notification: status query failed; left pending for payments:reconcile', ['order' => $order->reference, 'error' => $e->getMessage()]);
         } finally {
             $lock->release();
         }
 
         return response()->json($reply);
+    }
+
+    /** A Cashflows reference as sent, if it looks like one (letters, digits, - and _, 1 to 64 characters); otherwise "". */
+    private static function reference(mixed $value): string
+    {
+        return is_string($value) && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $value) ? $value : '';
     }
 
     /** FakeGateway's stand-in "hosted payment page" (local only, signed URL). */

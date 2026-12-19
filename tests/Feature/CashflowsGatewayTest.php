@@ -17,7 +17,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Sprouthub\Verity\Facades\Verity;
 use Tests\Concerns\VerityFakes;
@@ -406,12 +408,68 @@ class CashflowsGatewayTest extends TestCase
             ->assertOk()->assertExactJson(['paymentJobReference' => 'NOPE', 'paymentReference' => 'X']);
     }
 
-    public function test_if_cashflows_cannot_be_queried_the_notification_asks_to_be_retried(): void
+    public function test_if_cashflows_cannot_be_queried_the_notification_is_acknowledged_and_reconcile_confirms_the_order(): void
     {
         $order = $this->checkout($this->comp(), 1);
         $this->payments['PAY1'] = [503, []];
-        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => 'JOB1', 'paymentReference' => 'PAY1'])->assertStatus(503);
+        Log::spy();
+        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => 'JOB1', 'paymentReference' => 'PAY1'])
+            ->assertOk()->assertExactJson(['paymentJobReference' => 'JOB1', 'paymentReference' => 'PAY1']);
         $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(0, Ticket::count());
+        Log::shouldHaveReceived('error')->withArgs(fn ($msg, $ctx = []) => str_contains($msg, 'status query failed') && ($ctx['order'] ?? null) === $order->reference)->once();
+
+        // payments:reconcile (every five minutes) picks it up once Cashflows answers.
+        $this->payment('Paid', '10.00', $this->debit());
+        $this->travel(4)->minutes();
+        $this->reconcile();
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertSame(1, Ticket::count());
+        Mail::assertQueued(TicketsIssued::class, 1);
+    }
+
+    public function test_the_reply_is_exactly_both_references_and_only_well_formed_ones_are_echoed(): void
+    {
+        $order = $this->checkout($this->comp(), 1);
+        $this->payment('Paid', '10.00', $this->debit());
+
+        // Success: both references and nothing about the order.
+        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => 'JOB1', 'paymentReference' => 'PAY1'])
+            ->assertOk()->assertExactJson(['paymentJobReference' => 'JOB1', 'paymentReference' => 'PAY1']);
+        $this->assertSame('paid', $order->fresh()->status);
+        $queried = count($this->sentTo('GET', '/payments/PAY1'));
+
+        // Unknown job: acknowledged, echoed.
+        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => 'NO_SUCH-JOB_9', 'paymentReference' => 'X'])
+            ->assertOk()->assertExactJson(['paymentJobReference' => 'NO_SUCH-JOB_9', 'paymentReference' => 'X']);
+
+        // Malformed references: echoed as "", still 200, and no order is looked up or re-queried.
+        $long = str_repeat('A', 500);
+        foreach ([
+            [$long, 'PAY1', '', 'PAY1'],
+            ['JOB1', $long, 'JOB1', ''],
+            ['<script>alert(1)</script>', 'PAY1', '', 'PAY1'],
+            ['JOB1', 'PAY1<script>', 'JOB1', ''],
+            ['JOB 1', 'PAY1', '', 'PAY1'],
+            [str_repeat('B', 65), 'PAY1', '', 'PAY1'],
+        ] as [$job, $pay, $echoJob, $echoPay]) {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => $job, 'paymentReference' => $pay])
+                ->assertOk()->assertExactJson(['paymentJobReference' => $echoJob, 'paymentReference' => $echoPay]);
+            $orderQueries = array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], '"orders"') || str_contains($q['query'], '`orders`'));
+            $this->assertSame([], array_values($orderQueries), "No order lookup for a malformed reference ({$echoJob}|{$echoPay})");
+            DB::disableQueryLog();
+        }
+        // Not a string at all.
+        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => ['JOB1'], 'paymentReference' => ['x' => 'PAY1']])
+            ->assertOk()->assertExactJson(['paymentJobReference' => '', 'paymentReference' => '']);
+        // The longest allowed (64) is still a reference.
+        $this->notify(['notifyType' => 'PaymentStatusChange', 'paymentJobReference' => str_repeat('C', 64), 'paymentReference' => 'P-1_x'])
+            ->assertOk()->assertExactJson(['paymentJobReference' => str_repeat('C', 64), 'paymentReference' => 'P-1_x']);
+
+        $this->assertCount($queried, $this->sentTo('GET', '/payments/PAY1'), 'Malformed notifications never re-query Cashflows');
+        $this->assertSame(1, Ticket::count());
     }
 
     // ------------------------------------------------------------------ refunds from Admin
