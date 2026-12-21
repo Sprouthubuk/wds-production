@@ -1,0 +1,133 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Pager from '../../components/admin/Pager.astro';
+import { adminGet, gbp, day } from '../../lib/admin';
+
+interface Comp { id: number; title: string; slug: string; status: string; free: boolean; entrants: number; online: number; postal: number; event: number }
+interface Row { name: string; email: string; phone: string | null; hasAccount: boolean; userId: number | null; marketing: boolean; tickets: number; spent: number; firstAt: string; lastAt: string; competitions: Record<string, { online: number; postal: number; event: number }> }
+interface Summary { entrants: number; freeOnly: number; freeAndPaidOnline: number; freeAndPaidPostalOnly: number; multiplePaid: number; paidPostalOnly: number; paidOnlineAndPostal: number; paidNeverFree: number }
+interface Res { summary: Summary; competitions: Comp[]; data: Row[]; meta: { total: number; perPage: number; currentPage: number; lastPage: number } }
+
+// Only the filters the API knows are passed on (also to the CSV link, so it exports exactly this list).
+const url = Astro.url.searchParams;
+const KEEP = ['competitions[]', 'route[]', 'match', 'has', 'not', 'q', 'from', 'to', 'sort', 'dir', 'segment', 'page'];
+const params = new URLSearchParams([...url].filter(([k, v]) => KEEP.includes(k) && v !== ''));
+const res = await adminGet<Res>(Astro.cookies, `/entrants${params.size ? `?${params}` : ''}`);
+const s = res.summary;
+const exportParams = new URLSearchParams([...params].filter(([k]) => k !== 'page'));
+const csv = `/api/admin/entrants.csv${exportParams.size ? `?${exportParams}` : ''}`;
+
+const selComps = url.getAll('competitions[]').map(Number);
+const selRoutes = url.getAll('route[]');
+const sort = url.get('sort') ?? 'last';
+const dir = url.get('dir') ?? (sort === 'name' ? 'asc' : 'desc');
+const sortLink = (key: string) => {
+  const n = new URLSearchParams(exportParams);
+  n.set('sort', key);
+  n.set('dir', sort === key ? (dir === 'asc' ? 'desc' : 'asc') : key === 'name' ? 'asc' : 'desc');
+  return `?${n}`;
+};
+const arrow = (key: string) => (sort === key ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
+const segLink = (seg: string) => `?segment=${seg}`;
+const compLink = (id: number) => `?competitions[]=${id}`;
+const segment = url.get('segment');
+const free = res.competitions.filter((c) => c.free);
+const cell = (n?: { online: number; postal: number; event: number }) =>
+  n ? [n.online ? `${n.online} online` : '', n.postal ? `${n.postal} postal` : '', n.event ? `${n.event} event` : ''].filter(Boolean).join(' · ') : '';
+const rowHref = (r: Row) => (r.hasAccount ? `/admin/customers?q=${encodeURIComponent(r.email)}` : `/admin/orders?q=${encodeURIComponent(r.email)}`);
+const cards: [string, number, string, string][] = [
+  ['Free competition only', s.freeOnly, 'freeOnly', 'Entered a free competition and nothing else'],
+  ['Free + bought paid tickets', s.freeAndPaidOnline, 'freeAndPaidOnline', 'Also bought tickets in a paid competition'],
+  ['Free + paid by post only', s.freeAndPaidPostalOnly, 'freeAndPaidPostalOnly', 'Also entered a paid competition, by free post only'],
+  ['More than one paid competition', s.multiplePaid, 'multiplePaid', 'Entered two or more paid competitions'],
+  ['Paid competitions by post only', s.paidPostalOnly, 'paidPostalOnly', 'Every paid entry was free postal'],
+  ['Online and post', s.paidOnlineAndPostal, 'paidOnlineAndPostal', 'Used both routes in paid competitions'],
+  [`Paid, never the free one${free.length === 1 ? '' : 's'}`, s.paidNeverFree, 'paidNeverFree', 'Entered a paid competition but no free competition'],
+];
+---
+<AdminLayout title="Entrants" active="entrants">
+  <p class="small muted" style="margin-top:0">One row per person, matched by email (any casing). Active tickets only: withdrawn tickets and fully refunded orders are left out. Personal data: admin only, and every CSV download is logged.</p>
+
+  <div class="kpis">
+    <a class="kpi kpi--link" href="/admin/entrants"><span class="label">Unique entrants</span><b>{s.entrants.toLocaleString('en-GB')}</b><span class="small muted">All competitions</span></a>
+    {res.competitions.map((c) => (
+      <a class="kpi kpi--link" href={compLink(c.id)}><span class="label">{c.title}{c.free ? ' (free)' : ''}</span><b>{c.entrants.toLocaleString('en-GB')}</b><span class="small muted">entrants · {c.online} online · {c.postal} postal{c.event ? ` · ${c.event} event` : ''}</span></a>
+    ))}
+  </div>
+  <div class="kpis">
+    {cards.map(([label, n, seg, hint]) => (
+      <a class:list={['kpi', 'kpi--link', { on: segment === seg }]} href={segLink(seg)} title={hint}><span class="label">{label}</span><b>{n.toLocaleString('en-GB')}</b><span class="small muted">{hint}</span></a>
+    ))}
+  </div>
+
+  <form class="filters ent-filters" method="get" aria-label="Filter entrants">
+    {segment ? <input type="hidden" name="segment" value={segment} /> : null}
+    <input name="q" placeholder="Search name or email" value={url.get('q') ?? ''} style="min-width:220px" />
+    <details class="ent-pick"><summary class="btn btn--outline">Competitions{selComps.length ? ` (${selComps.length})` : ''}</summary>
+      <div class="ent-pop">
+        {res.competitions.map((c) => <label class="check small"><input type="checkbox" name="competitions[]" value={c.id} checked={selComps.includes(c.id)} />{c.title}</label>)}
+        <label class="small">Match <select name="match"><option value="any" selected={url.get('match') !== 'all'}>any of these</option><option value="all" selected={url.get('match') === 'all'}>all of these</option></select></label>
+      </div>
+    </details>
+    <details class="ent-pick"><summary class="btn btn--outline">Entry route{selRoutes.length ? ` (${selRoutes.length})` : ''}</summary>
+      <div class="ent-pop">
+        {[['online', 'Online'], ['postal', 'Postal'], ['free', 'Free competition'], ['event', 'Event']].map(([v, l]) => <label class="check small"><input type="checkbox" name="route[]" value={v} checked={selRoutes.includes(v)} />{l}</label>)}
+      </div>
+    </details>
+    <label class="small ent-xy">Entered
+      <select name="has" aria-label="Entered this competition"><option value="">any</option>{res.competitions.map((c) => <option value={c.id} selected={url.get('has') === String(c.id)}>{c.title}</option>)}</select>
+      but not
+      <select name="not" aria-label="But not this competition"><option value="">—</option>{res.competitions.map((c) => <option value={c.id} selected={url.get('not') === String(c.id)}>{c.title}</option>)}</select>
+    </label>
+    <label class="small">From <input type="date" name="from" value={url.get('from') ?? ''} /></label>
+    <label class="small">To <input type="date" name="to" value={url.get('to') ?? ''} /></label>
+    <button class="btn btn--outline" type="submit">Apply</button>
+    <a class="adm-link small" href="/admin/entrants">Clear</a>
+    <a class="btn btn--sm" href={csv} download style="margin-left:auto">Download CSV</a>
+  </form>
+
+  <section class="panel">
+    <div class="tbl-wrap"><table class="tbl ent-tbl">
+      <thead><tr>
+        <th><a href={sortLink('name')}>Name{arrow('name')}</a></th><th>Contact</th><th>Account</th><th>Marketing</th>
+        <th class="num-r"><a href={sortLink('tickets')}>Tickets{arrow('tickets')}</a></th>
+        <th class="num-r"><a href={sortLink('spent')}>Spent{arrow('spent')}</a></th>
+        <th><a href={sortLink('last')}>Last entry{arrow('last')}</a></th>
+        {res.competitions.map((c) => <th class="ent-comp">{c.title}</th>)}
+      </tr></thead>
+      <tbody>{res.data.length ? res.data.map((r) => (
+        <tr data-href={rowHref(r)} class="ent-row">
+          <td><a href={rowHref(r)}><strong>{r.name}</strong></a></td>
+          <td class="small">{r.email}{r.phone ? <div class="muted">{r.phone}</div> : null}</td>
+          <td class="small">{r.hasAccount ? 'Yes' : 'Guest'}</td>
+          <td class="small">{r.marketing ? 'Yes' : 'No'}</td>
+          <td class="num-r">{r.tickets}</td>
+          <td class="num-r">{gbp(r.spent)}</td>
+          <td class="small muted">{day(r.lastAt)}</td>
+          {res.competitions.map((c) => <td class="small">{cell(r.competitions[String(c.id)])}</td>)}
+        </tr>
+      )) : <tr><td colspan={7 + res.competitions.length} class="tbl-empty"><strong>No entrants match.</strong>Try fewer filters.</td></tr>}</tbody>
+    </table></div>
+    <Pager current={res.meta.currentPage} last={res.meta.lastPage} total={res.meta.total} noun="entrants" url={Astro.url} />
+  </section>
+</AdminLayout>
+<script>
+  // The whole row opens the customer (account) or their orders (guest); the name is the keyboard link.
+  document.querySelectorAll<HTMLTableRowElement>('tr.ent-row').forEach((tr) => tr.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a, button, input, select')) return;
+    window.location.href = tr.dataset.href!;
+  }));
+</script>
+<style>
+  .kpi--link { color: inherit; text-decoration: none; transition: border-color .15s; }
+  .kpi--link:hover, .kpi--link.on { border-color: #fff; }
+  .ent-filters { align-items: center; }
+  .ent-pick { position: relative; }
+  .ent-pick summary { list-style: none; cursor: pointer; }
+  .ent-pop { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; min-width: 240px; background: #0b0b0b; border: 1px solid var(--line-2); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .ent-xy { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ent-row { cursor: pointer; }
+  .ent-row:hover td { background: rgba(255,255,255,.04); }
+  .ent-comp { min-width: 140px; }
+  .ent-tbl td:first-child { white-space: nowrap; }
+</style>

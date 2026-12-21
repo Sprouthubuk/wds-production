@@ -46,6 +46,19 @@ export const sampleAdmin: Record<string, unknown> = {
       { id: 1, name: 'Jason Wood', email: 'jason@example.com', phone: null, role: 'admin', tickets: 0, spent: 0, credit: 0, flags: [], joinedAt: iso(20000) },
     ], total: 4, current_page: 1, last_page: 1,
   },
+  '/entrants': {
+    summary: { entrants: 3, freeOnly: 1, freeAndPaidOnline: 1, freeAndPaidPostalOnly: 0, multiplePaid: 1, paidPostalOnly: 0, paidOnlineAndPostal: 1, paidNeverFree: 1 },
+    competitions: [
+      { id: 1, title: bmw.title, slug: bmw.slug, status: 'live', free: false, entrants: 2, online: 34, postal: 1, event: 0 },
+      { id: 9, title: 'Bedside engine table', slug: 'bedside-engine-table', status: 'live', free: true, entrants: 2, online: 2, postal: 0, event: 0 },
+    ],
+    data: [
+      { name: 'Dan Hughes', email: 'dan@example.com', phone: '07700 900123', hasAccount: true, userId: 11, marketing: true, tickets: 23, spent: 270, firstAt: iso(9000), lastAt: iso(60), competitions: { 1: { online: 22, postal: 0, event: 0 }, 9: { online: 1, postal: 0, event: 0 } } },
+      { name: 'Gary Smith', email: 'gary@example.com', phone: null, hasAccount: false, userId: null, marketing: false, tickets: 13, spent: 120, firstAt: iso(3000), lastAt: iso(1440), competitions: { 1: { online: 12, postal: 1, event: 0 } } },
+      { name: 'Amy Jones', email: 'amy@example.com', phone: null, hasAccount: true, userId: 14, marketing: false, tickets: 1, spent: 0, firstAt: iso(2000), lastAt: iso(2000), competitions: { 9: { online: 1, postal: 0, event: 0 } } },
+    ],
+    meta: { total: 3, perPage: 50, currentPage: 1, lastPage: 1 },
+  },
   '/verifications': [{ id: 1, user_id: 13, status: 'to_review', created_at: iso(60), user: { id: 13, name: 'Lee Grant', email: 'lee@example.com' } }],
   '/postal': {
     data: [

@@ -159,7 +159,7 @@ class AdminEntrantsTest extends TestCase
         $this->assertSame(['online' => 2, 'postal' => 0, 'event' => 0], $multi['competitions'][$this->bmw->id]);
         $this->assertSame(['online' => 4, 'postal' => 1, 'event' => 0], $multi['competitions'][$this->bc->id]);
         $this->assertArrayNotHasKey($this->free->id, $multi['competitions']);
-        $this->assertSame(55.0, (float) $multi['spent'], '£20 + £40 - £5 refunded');
+        $this->assertSame(65.0, (float) $multi['spent'], '£20 + £10 (its ticket withdrawn, payment not refunded) + £40 - £5 refunded');
 
         $post = $rows['post@example.com'];
         $this->assertSame(3, $post['tickets']);
@@ -240,7 +240,7 @@ class AdminEntrantsTest extends TestCase
         $p1 = $this->list(['sort' => 'tickets', 'dir' => 'desc']);
         $this->assertCount(50, $p1['data']);
         $this->assertSame(['total' => 55, 'perPage' => 50, 'currentPage' => 1, 'lastPage' => 2], $p1['meta']);
-        $this->assertSame('multi@example.com', $p1['data'][0]['email']);
+        $this->assertSame([7, 'bulk00@example.com'], [$p1['data'][0]['tickets'], $p1['data'][0]['email']], 'Ties are broken by email');
         $this->assertCount(5, $this->list(['page' => 2])['data']);
 
         $this->assertSame('post@example.com', $this->list(['sort' => 'last', 'dir' => 'desc'])['data'][0]['email']);
