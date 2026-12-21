@@ -112,6 +112,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin'])->group(functi
     Route::post('/orders/{order}/refund', [Admin\OrderController::class, 'refund']);
     Route::post('/orders/{order}/withdraw-tickets', [Admin\OrderController::class, 'withdrawTickets']);
 
+    // Entrants: who entered what, one row per person (admin only: personal data; read only).
+    Route::get('/entrants', [Admin\EntrantController::class, 'index']);
+    Route::get('/entrants.csv', [Admin\EntrantController::class, 'export']);
     Route::get('/customers', [Admin\CustomerController::class, 'index']);
     Route::get('/customers/{user}', [Admin\CustomerController::class, 'show']);
     Route::post('/customers/{user}/credit', [Admin\CustomerController::class, 'addCredit']);
