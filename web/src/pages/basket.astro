@@ -90,6 +90,9 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
   .lines :global(.price) { flex: 0 0 120px; text-align: right; display: flex; flex-direction: column; gap: 2px; }
   .lines :global(.price b) { font-size: 20px; }
   .lines :global(.line-warn) { color: var(--amber, #f0b429); font-weight: 700; }
+  .lines :global(.line--gone img), .lines :global(.line--gone .price) { opacity: .4; }
+  .lines :global(.line--gone .step) { display: none; }
+  .lines :global(.remove--now) { color: #fff; font-weight: 700; font-size: 14px; }
   .lines :global(.remove) { background: none; border: 0; padding: 0; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; align-self: flex-start; }
   @media (max-width: 900px) { .summary { position: static; } }
 </style>
@@ -99,6 +102,7 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
   import { thumb } from '../lib/images';
   import { canAddLine, maxPerPersonLine } from '../lib/per-person';
   import { money, priceFor, savingFor } from '../lib/pricing';
+  import { basketLineIssue } from '../lib/finished';
 
   const root = document.querySelector<HTMLElement>('[data-basket]')!;
   const form = root.querySelector<HTMLFormElement>('[data-form]')!;
@@ -171,12 +175,30 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
       div.querySelector<HTMLButtonElement>('[data-remove]')!.addEventListener('click', () => { setQty(l.competitionId, 0); render(); });
       linesEl.appendChild(div);
       showCap(l);
+      // Past its draw: it can't be entered whatever the API says (checkOpen confirms with the API's own reason).
+      if (l.drawAt && Date.parse(l.drawAt) <= Date.now()) markGone(div, `Entries have closed for ${l.title}, so it can no longer be entered. Remove it to continue.`);
     }
     totalsEl.innerHTML = `
       <div><span>${count} ticket${count === 1 ? '' : 's'}</span><span>${money(total + saving)}</span></div>
       <div><span>Bundle saving</span><span>−${money(saving)}</span></div>
       <div><span>Total</span><span>${money(total)}</span></div>`;
     void checkOpen();
+  }
+
+  /** A closed, drawn or withdrawn competition: shown as unavailable, with Remove (checkout refuses it too). */
+  function markGone(div: HTMLElement, text: string) {
+    div.classList.add('line--gone');
+    div.querySelector('[data-line-warn]')?.remove();
+    const warn = document.createElement('span');
+    warn.className = 'small line-warn';
+    warn.dataset.lineWarn = '';
+    warn.textContent = text;
+    div.querySelector('.info')!.insertBefore(warn, div.querySelector('[data-remove]'));
+    const remove = div.querySelector<HTMLButtonElement>('[data-remove]');
+    if (remove) { remove.textContent = 'Remove from basket'; remove.classList.add('remove--now'); }
+    submit.disabled = true;
+    errorEl.textContent = 'Remove the competitions marked above to continue: entries for them have closed.';
+    errorEl.hidden = false;
   }
 
   /** The per-person maximum on a line, what can still be added, and the + button stopping there. */
@@ -206,7 +228,7 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
       const res = await fetch('/api/basket/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: lines.map((l) => ({ competitionId: l.competitionId, qty: l.qty })) }) });
       if (!res.ok || seq !== checkSeq) return;
-      const { data } = await res.json() as { data: { competitionId: number; open: boolean; message: string | null; maxPerPerson?: number | null; held?: number | null; skillQuestion?: Skill | null }[] };
+      const { data } = await res.json() as { data: { competitionId: number; open: boolean; state?: string; message: string | null; maxPerPerson?: number | null; held?: number | null; skillQuestion?: Skill | null }[] };
       for (const q of data) if (q.maxPerPerson !== undefined) limits.set(q.competitionId, { max: q.maxPerPerson, held: q.held ?? 0 });
       // More in the basket than they can still add: brought down to it (nothing left is marked below instead).
       const over = lines.filter((l) => capOf(l) > 0 && l.qty > capOf(l));
@@ -221,7 +243,14 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
       const full = (q: { competitionId: number }) => { const x = limits.get(q.competitionId); return !!x && x.max !== null && x.held >= x.max; };
       const blocked = data.filter((q) => !q.open || full(q));
       linesEl.querySelectorAll('[data-line-warn]').forEach((el) => el.remove());
+      const gone = new Set<number>();
       for (const q of blocked) {
+        const div = linesEl.querySelector<HTMLElement>(`[data-cid="${q.competitionId}"]`);
+        const issue = basketLineIssue(q, lines.find((l) => l.competitionId === q.competitionId)?.title ?? 'This competition');
+        if (div && issue?.unavailable) { markGone(div, issue.text); gone.add(q.competitionId); }
+      }
+      for (const q of blocked) {
+        if (gone.has(q.competitionId)) continue;
         const info = linesEl.querySelector<HTMLElement>(`[data-cid="${q.competitionId}"] .info`);
         if (!info) continue;
         const warn = document.createElement('span');
@@ -233,7 +262,9 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
       }
       submit.disabled = blocked.length > 0;
       if (blocked.length) {
-        errorEl.textContent = blocked.every((q) => !q.open)
+        errorEl.textContent = gone.size === blocked.length
+          ? 'Remove the competitions marked above to continue: entries for them have closed.'
+          : blocked.every((q) => !q.open)
           ? 'Remove the competitions marked above to continue: they are not open for entries right now.'
           : 'Remove the competitions marked above to continue.';
         errorEl.hidden = false;
@@ -289,7 +320,11 @@ const prefill = me ? { email: me.email, name: `${me.firstName} ${me.lastName}`.t
         submit.disabled = false; submit.textContent = 'Continue to secure payment →';
         return;
       }
-      if (!res.ok || !data.redirectUrl) throw new Error(data.message || 'Something went wrong. Please try again.');
+      if (!res.ok || !data.redirectUrl) {
+        // Closed since the page loaded: mark the line (unavailable, with Remove) rather than a bare error.
+        if (/closed for entries|no longer available/i.test(String(data.message ?? ''))) await checkOpen();
+        throw new Error(data.message || 'Something went wrong. Please try again.');
+      }
       window.location.href = data.redirectUrl;
     } catch (err) {
       errorEl.textContent = (err as Error).message; errorEl.hidden = false;
