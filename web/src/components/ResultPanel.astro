@@ -1,0 +1,44 @@
+---
+/**
+ * A closed or drawn competition's panel, in place of the entry panel (no tabs, bundles or buttons to enter).
+ * Drawn with the result published: the winner ("First I."), the ticket, the draw date, and the verify and
+ * livestream links. Closed, or drawn but not published yet: when and where the winner will be drawn, and
+ * nothing about a winner (nobody hears of a draw before the reveal).
+ */
+import type { Competition } from '../lib/types';
+import type { DrawChannels } from '../lib/channels';
+import { resultPhase, ukDay, ukDayTime, winnerLine } from '../lib/finished';
+interface Props { competition: Competition; channels: DrawChannels }
+const { competition: c, channels: ch } = Astro.props;
+const r = c.result ?? null;
+const drawn = resultPhase(c) === 'drawn';
+const line = winnerLine(c);
+const where = ch.instagram ? `Instagram @${ch.instagram.handle}` : ch.where;
+const sold = `${c.ticketsSold.toLocaleString('en-GB')} ${c.ticketPrice === 0 ? (c.ticketsSold === 1 ? 'entry' : 'entries') : (c.ticketsSold === 1 ? 'ticket' : 'tickets')} sold`;
+---
+<div class="result stack" id="result" data-result-panel>
+  {drawn && r ? (
+    <>
+      {line ? <p class="headline" data-winner>{line}</p>
+        : <p class="headline">Drawn live {ukDay(r.drawnAt ?? c.drawAt)}.{r.note ? ` ${r.note}.` : ''}</p>}
+      <div class="links">
+        {r.livestreamUrl ? <a href={r.livestreamUrl} class="btn btn--outline btn--block" rel="noopener" target="_blank">Watch the draw</a> : null}
+        <a href={`/verify/${r.drawId}`} class="btn btn--block">Verify this draw</a>
+      </div>
+    </>
+  ) : (
+    <p class="headline">{c.closesAt ? `Entries closed ${ukDay(c.closesAt)}.` : 'Entries closed.'} {c.drawAt ? `The winner will be drawn live on ${ukDayTime(c.drawAt)} on ${where}.` : `The winner will be drawn live on ${where}.`}</p>
+  )}
+  <div class="sold">
+    <div class="progress"><span style={`width:${c.totalTickets ? Math.min(100, Math.round((c.ticketsSold / c.totalTickets) * 100)) : 0}%`}></span></div>
+    <span class="small muted num">{sold}</span>
+  </div>
+  {drawn ? null : <a href="/live-draws" class="link-caps small">Live draws →</a>}
+</div>
+
+<style>
+  .result { gap: 18px; border-top: 1px solid var(--line-2); padding-top: 20px; }
+  .headline { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.45; }
+  .links { display: grid; gap: 10px; }
+  .sold { display: flex; flex-direction: column; gap: 8px; }
+</style>

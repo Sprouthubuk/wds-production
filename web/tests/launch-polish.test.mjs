@@ -12,11 +12,11 @@ import { readFileSync } from 'node:fs';
 const base0 = {
   strapline: 'Estoril Blue', category: 'cars', badge: null, images: [{ src: '/images/e46-clubsport-34.jpg', alt: 'BMW' }], description: ['A Clubsport.'],
   specs: [{ label: 'Gearbox', value: 'ZF manual' }], ticketsSold: 0, opensAt: '2026-11-01T09:00:00+00:00', notOpenYet: null,
-  closesAt: '2026-12-24T19:00:00+00:00', postalClosesAtCustom: null, drawAt: '2026-12-24T19:30:00+00:00', eventSalesEnabled: false,
+  closesAt: '2099-12-24T19:00:00+00:00', postalClosesAtCustom: null, drawAt: '2099-12-24T19:30:00+00:00', eventSalesEnabled: false,
   buildVideoUrl: null, verityRef: 'VTY-1', drawMethod: 'physical', postponement: null, status: 'live',
 };
 const PAID = { ...base0, id: 1, slug: 'bmw', title: 'BMW E46 330Ci Clubsport', ticketPrice: 14.95, totalTickets: 750, maxPerPerson: null,
-  bundles: [{ qty: 3, price: 40 }], postalClosesAt: '2026-12-24T19:00:00+00:00', postalEntryEnabled: true, cashAlternative: 5000,
+  bundles: [{ qty: 3, price: 40 }], postalClosesAt: '2099-12-24T19:00:00+00:00', postalEntryEnabled: true, cashAlternative: 5000,
   skillQuestion: null }; // the skill question is off (config raffle.skill_question): the API sends none
 const FREE = { ...base0, id: 2, slug: 'engine-table', title: 'Bespoke Built Bedside Engine Table', category: 'merch', ticketPrice: 0, totalTickets: 500,
   maxPerPerson: 1, bundles: [], postalClosesAt: null, postalEntryEnabled: false, cashAlternative: null, skillQuestion: null };
@@ -99,14 +99,14 @@ test('a paid competition page: ONLINE ENTRY and FREE POSTAL ENTRY tabs of the sa
   assert.ok(!/\.etab--(online|postal) \{[^}]*(height|font|padding|width)/.test(src), 'no size or font differences between the two');
   // The postal tab: the instructions, with this competition's closing date and time.
   const pane = panel.slice(panel.indexOf('data-pane="postal"'), panel.indexOf('data-pane="online"'));
-  assert.ok(pane.includes(' hidden') && pane.includes(ADDRESS) && pane.includes('Thursday 24 December 2026, 7:00pm (UK time)'), 'postal instructions in the tab');
+  assert.ok(pane.includes(' hidden') && pane.includes(ADDRESS) && pane.includes('Thursday 24 December 2099, 7:00pm (UK time)'), 'postal instructions in the tab');
   assert.ok(panel.includes('Prefer not to pay? <a href="/free-postal-entry">Free postal entry route</a>'), 'reminder under Enter');
   assert.ok(panel.indexOf('data-enter') < panel.indexOf('Prefer not to pay?'));
   assert.ok(panel.includes('<span class="label">Free postal entry</span><b>Free</b>'), 'next to the ticket price');
   // Legally required information stays, just secondary: closing date, max entries, the free route and the T&Cs link.
   const terms = html.slice(html.indexOf('data-key-terms'), html.indexOf('</p>', html.indexOf('data-key-terms')));
   assert.ok(terms.includes('Closes 24 December at 19:00') && terms.includes('No limit per person') && terms.includes('href="/terms"'), terms);
-  assert.ok(html.includes('Thursday 24 December 2026, 7:00pm'), 'the postal deadline (the close) is still on the page (Draw details)');
+  assert.ok(html.includes('Thursday 24 December 2099, 7:00pm'), 'the postal deadline (the close) is still on the page (Draw details)');
 });
 
 test('the competition page puts long information in accordions, closed by default', async () => {
@@ -136,7 +136,7 @@ test('/free-postal-entry has the address and instructions; the footer links to i
   const html = await page('/free-postal-entry');
   assert.ok(html.includes(ADDRESS), 'the address');
   assert.ok(html.includes('One entry per postcard or envelope.'), 'one entry per postcard or envelope');
-  assert.ok(html.includes('Thursday 24 December 2026, 7:00pm'), 'the deadline: the close');
+  assert.ok(html.includes('Thursday 24 December 2099, 7:00pm'), 'the deadline: the close');
   const foot = footer(await page('/faqs'));
   assert.ok(foot.includes('<a href="/free-postal-entry">Free postal entry</a>'), 'footer link');
   assert.ok(!foot.includes(ADDRESS), 'no postal address in the footer');
@@ -619,7 +619,7 @@ test('postal parity: the competition page tab, the Free Postal Entry page and th
   assert.ok(tab.startsWith('Enter this competition for free by post. Postal entries go into the same draw with the same chance of winning as online entries.'), tab.slice(0, 200));
   assert.ok(fpe.startsWith('Enter any of our paid competitions for free by post. Postal entries go into the same draw with the same chance of winning as online entries.'), fpe.slice(0, 200));
   for (const s of TAB) { assert.ok(tab.includes(s), `tab: ${s}`); assert.ok(fpe.includes(s), `page: ${s}`); }
-  assert.ok(tab.includes('Thursday 24 December 2026, 7:00pm (UK time)') && fpe.includes('BMW E46 330Ci Clubsport: Thursday 24 December 2026, 7:00pm (UK time)'), 'the actual closing date and time');
+  assert.ok(tab.includes('Thursday 24 December 2099, 7:00pm (UK time)') && fpe.includes('BMW E46 330Ci Clubsport: Thursday 24 December 2099, 7:00pm (UK time)'), 'the actual closing date and time');
   // The terms: the same address, postage, details, limit and deadline, and the five bullets on the page too.
   for (const s of [HOW, INCLUDE, ...POSTAL]) assert.ok(terms.includes(s), `terms: ${s}`);
   for (const s of POSTAL) assert.ok(t.includes(s), `page rules: ${s}`);
@@ -634,7 +634,7 @@ test('postal parity: FAQ and competition page; nothing says postal entrants answ
   assert.ok(!('Why is there a question before I pay?' in faq), 'no skill question FAQ');
   const comp = await page(`/competitions/${PAID.slug}`);
   const ct = textOf(comp);
-  assert.ok(ct.includes(`${PARITY} It closes Thursday 24 December 2026, 7:00pm (UK time).`));
+  assert.ok(ct.includes(`${PARITY} It closes Thursday 24 December 2099, 7:00pm (UK time).`));
   assert.ok(!/48 hours/.test(ct));
   assert.ok(!/multiple-choice|skill question/i.test(ct), 'no skill question');
   for (const path of ['/faqs', '/free-postal-entry', '/terms', `/competitions/${PAID.slug}`]) {

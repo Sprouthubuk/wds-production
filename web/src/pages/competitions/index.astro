@@ -6,13 +6,19 @@ import ComingSoonCard from '../../components/ComingSoonCard.astro';
 import LaunchCard from '../../components/LaunchCard.astro';
 import { getCompetitions, getUpcoming } from '../../lib/api';
 import { isComingSoon } from '../../lib/coming-soon';
+import { isFinished, sortForListing } from '../../lib/finished';
 
-const [competitions, upcoming] = await Promise.all([getCompetitions(), getUpcoming()]);
+const [all, upcoming] = await Promise.all([getCompetitions(), getUpcoming()]);
+// Live and coming soon first; closed and drawn ones after, under "Recently drawn" (they show their winners).
+const sorted = sortForListing(all);
+const competitions = sorted.filter((c) => !isFinished(c));
+const finished = sorted.filter((c) => isFinished(c));
 // Nothing live yet: show the featured draft's teaser card instead of empty placeholders.
 // Coming-soon competitions have their own cards; the draft teaser shows only while nothing is published.
 const noneLive = !competitions.some((c) => c.status === 'live');
 const anySoon = competitions.some(isComingSoon);
 const prelaunch = noneLive && !anySoon && upcoming ? upcoming : null;
+const heroTitle = !noneLive ? 'Live competitions' : anySoon || prelaunch || !finished.length ? 'Coming soon' : 'Recently drawn';
 const filters = [
   { key: 'all', label: 'All' },
   { key: 'cars', label: 'Cars' },
@@ -22,7 +28,7 @@ const filters = [
 const POINTS = ['Low ticket numbers', 'Great odds', 'Highly exclusive prizes'];
 ---
 <Layout title="Competitions" active="competitions">
-  <PageHero eyebrow="Competitions" title={noneLive ? 'Coming soon' : 'Live competitions'}>
+  <PageHero eyebrow="Competitions" title={heroTitle}>
     <!-- One line on desktop; on a phone each point stays whole and the line breaks between points. -->
     <p class="lead points" data-points>{POINTS.map((t, i) => <><span class="pt">{t}{i < POINTS.length - 1 ? <span class="pt-sep" aria-hidden="true"> ·</span> : null}</span>{' '}</>)}</p>
   </PageHero>
@@ -34,8 +40,16 @@ const POINTS = ['Low ticket numbers', 'Great odds', 'Highly exclusive prizes'];
       <div class="grid grid--cards" data-grid>
         {competitions.map((c) => <div data-cat={c.category}><CompetitionCard competition={c} /></div>)}
         {prelaunch ? <div data-cat="all"><LaunchCard teaser={prelaunch} id="list-email" /></div> : null}
-        {!prelaunch && competitions.length < 3 ? [1, 2].map((n) => <div data-cat="parts"><ComingSoonCard n={competitions.length + n} /></div>) : null}
+        {!prelaunch && competitions.length < 3 && (competitions.length > 0 || !finished.length) ? [1, 2].map((n) => <div data-cat="parts"><ComingSoonCard n={competitions.length + n} /></div>) : null}
       </div>
+      {finished.length ? (
+        <div class="stack done" style="gap: 24px" data-done>
+          <h2 class="display display--s">Recently drawn</h2>
+          <div class="grid grid--cards" data-grid>
+            {finished.map((c) => <div data-cat={c.category}><CompetitionCard competition={c} /></div>)}
+          </div>
+        </div>
+      ) : null}
       <p class="body muted" data-empty hidden>No competitions here right now. Sign up for first access on the home page to hear about new prizes first.</p>
     </div>
   </section>
@@ -50,6 +64,8 @@ const POINTS = ['Low ticket numbers', 'Great odds', 'Highly exclusive prizes'];
   [data-cat] { display: flex; }
   [data-cat] > :global(*) { flex: 1; }
   [data-cat][hidden] { display: none; }
+  .done[hidden] { display: none; }
+  .done { padding-top: 24px; }
 </style>
 
 <script>
@@ -62,5 +78,7 @@ const POINTS = ['Low ticket numbers', 'Great odds', 'Highly exclusive prizes'];
     let shown = 0;
     items.forEach((it) => { const show = f === 'all' || it.dataset.cat === f || it.dataset.cat === 'all'; it.hidden = !show; if (show) shown++; });
     empty.hidden = shown > 0;
+    // "Recently drawn" only while one of its cards is shown.
+    document.querySelectorAll<HTMLElement>('[data-done]').forEach((d) => { d.hidden = !d.querySelector('[data-cat]:not([hidden])'); });
   }));
 </script>

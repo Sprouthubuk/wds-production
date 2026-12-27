@@ -226,6 +226,52 @@ class DrawRevealHoldTest extends TestCase
         $this->assertSame($new->display_name, $this->getJson("/api/draws/{$draw->id}/certificate")->json('certificate.winners.1.name'));
     }
 
+    /**
+     * The competition page's result panel (GET /api/competitions/{slug}: result). Nothing until the result is
+     * published; then the draw, its verify page and, once announced, the winner as "First I." and the ticket.
+     */
+    public function test_the_competition_shows_its_result_only_once_published_and_announced(): void
+    {
+        $draw = $this->drawn();
+        $c = $draw->competition;
+        $w = $this->current($draw);
+        $result = fn () => $this->getJson("/api/competitions/{$c->slug}")->assertOk()->json('data.result');
+        $listed = fn () => collect($this->getJson('/api/competitions')->assertOk()->json('data'))->firstWhere('slug', $c->slug)['result'];
+
+        $this->assertSame('drawn', $this->getJson("/api/competitions/{$c->slug}")->json('data.status'));
+        $this->assertNull($result(), 'Drawn but not published: no result at all');
+        $this->actingAs($this->admin)->postJson("/api/admin/winners/{$w->id}/announce")->assertOk();
+        $this->assertNull($result(), 'The winner has been emailed, but the public result still waits for the publish');
+
+        Carbon::setTestNow('2026-10-30 20:45:00');
+        $this->actingAs($this->admin)->postJson("/api/admin/draws/{$draw->id}/publish")->assertOk();
+        $r = $result();
+        $this->assertSame($draw->id, $r['drawId']);
+        $this->assertSame($w->display_name, $r['winner']);
+        $this->assertMatchesRegularExpression('/^\S+ \S\.$/', $r['winner'], 'First name and initial only');
+        $this->assertSame($w->ticket->display(50), $r['ticket']);
+        $this->assertStringEndsWith("/verify/{$draw->id}", $r['verifyUrl']);
+        $this->assertNotNull($r['drawnAt']);
+        $this->assertNull($r['note']);
+        $this->assertSame($r, $listed(), 'The competitions list carries the same result (cards and the home page)');
+        // Still in someone's basket: the basket's check says closed, and the website shows the line as unavailable.
+        $quote = $this->postJson('/api/basket/quote', ['items' => [['competitionId' => $c->id, 'qty' => 1]]])->assertOk()->json('data.0');
+        $this->assertFalse($quote['open']);
+        $this->assertSame('closed', $quote['state']);
+
+        // A redraw waiting to be revealed: the draw is still published, but no winner is shown.
+        $this->forfeitAndRedraw($w->fresh());
+        $r = $result();
+        $this->assertNull($r['winner']);
+        $this->assertNull($r['ticket']);
+        $this->assertSame('Redraw pending', $r['note']);
+
+        // A live competition has no result.
+        $live = $this->publishedCompetition(['slug' => 'still-live']);
+        $this->assertNull($this->getJson('/api/competitions/still-live')->json('data.result'));
+        $this->assertSame('live', $live->fresh()->status);
+    }
+
     public function test_auto_reveal_publishes_a_drand_draw_after_the_set_hours_only(): void
     {
         $draw = $this->drawn();   // drawn at 20:01:05

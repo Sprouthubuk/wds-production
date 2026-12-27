@@ -52,6 +52,21 @@ export interface Competition {
   drawAt: string;
   cashAlternative: number | null;
   buildVideoUrl: string | null;
+  /** Closed or drawn, with the result published (null otherwise). The winner only once announced. */
+  result?: CompetitionResult | null;
+}
+
+/** A finished competition's published result (GET /competitions: result). */
+export interface CompetitionResult {
+  drawId: number;
+  drawnAt: string | null;
+  publishedAt: string | null;
+  /** "First I." once announced; null while a redraw waits or if the prize went unawarded (see note). */
+  winner: string | null;
+  ticket: string | null;
+  livestreamUrl: string | null;
+  verifyUrl: string;
+  note: string | null;
 }
 
 export interface Winner {

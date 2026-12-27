@@ -1,5 +1,6 @@
 import { getCompetitions, getUpcoming } from './api';
 import type { CompetitionTeaser } from './types';
+import { isFinished } from './finished';
 
 export interface Prelaunch {
   /** True while no competition is live (coming soon counts as not live): entry buttons become "Get first access". */
@@ -16,7 +17,8 @@ export async function prelaunchState(locals: object): Promise<Prelaunch> {
   store.__prelaunch ??= (async () => {
     const [competitions, upcoming] = await Promise.all([getCompetitions().catch(() => null), getUpcoming()]);
     // If the API can't be reached, keep the normal buttons rather than guess.
-    const on = competitions !== null && !competitions.some((c) => c.status === 'live');
+    // A competition past its close (or closed / drawn) isn't live, whatever its status says.
+    const on = competitions !== null && !competitions.some((c) => c.status === 'live' && !isFinished(c));
     // The home page hero (with #first-access) shows for a coming-soon competition or a draft teaser.
     const hero = on && (upcoming !== null || competitions!.some((c) => c.status === 'coming_soon'));
     return { on, upcoming: on ? upcoming : null, href: hero ? '/#first-access' : '/#notify' };

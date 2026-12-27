@@ -15,25 +15,36 @@ import { drawChannels } from '../lib/channels';
 import { launchCountdown } from '../lib/prelaunch';
 import { isComingSoon, launchDay, nextOpening } from '../lib/coming-soon';
 import { getAllowance } from '../lib/allowance';
+import { finishedLabel, isFinished, latestFinished, sortForListing, ukDay, ukDayTime, winnerLine } from '../lib/finished';
 import type { CompetitionTeaser } from '../lib/types';
 
-const [competitions, settings, winners, upcoming] = await Promise.all([getCompetitions(), getSettings(), getWinners(), getUpcoming()]);
+const [all, settings, winners, upcoming] = await Promise.all([getCompetitions(), getSettings(), getWinners(), getUpcoming()]);
 const ch = drawChannels(settings);
+// Closed and drawn competitions never look live: their cards come after the live and coming-soon ones, and the
+// hero only features one when nothing is live or coming soon (as "Drawn", with its winner).
+const competitions = sortForListing(all);
+const active = competitions.filter((c) => !isFinished(c));
 // Pre-launch: nothing is live. The hero says "Launching 1st December" with the site-wide sign-up and a
 // countdown, featuring the first coming-soon competition (or, before anything is published, the draft
 // teaser: title, image and draw date only). Coming-soon cards below show their odds, tickets and price.
-const noneLive = !competitions.some((c) => c.status === 'live');
-const soonList = competitions.filter(isComingSoon);
+const noneLive = !active.some((c) => c.status === 'live');
+const soonList = active.filter(isComingSoon);
 const heroSoon = soonList.find((c) => c.badge) ?? soonList[0];
 const teaser: CompetitionTeaser | null = heroSoon
   ? { slug: heroSoon.slug, title: heroSoon.title, image: heroSoon.images[0] ?? null, opensAt: heroSoon.opensAt, drawAt: heroSoon.drawAt }
   : upcoming;
 const prelaunch = noneLive && teaser ? teaser : null;
-const launchAt = nextOpening(competitions) ?? (upcoming?.opensAt && Date.parse(upcoming.opensAt) > Date.now() ? upcoming.opensAt : null);
+const launchAt = nextOpening(active) ?? (upcoming?.opensAt && Date.parse(upcoming.opensAt) > Date.now() ? upcoming.opensAt : null);
 const headline = launchAt ? `Launching ${launchDay(launchAt)}` : 'Launching soon';
 // The draft teaser card only while nothing is published yet (a coming-soon card shows the real terms).
 const draftCard = prelaunch && !heroSoon ? prelaunch : null;
-const featured = prelaunch ? undefined : competitions.find((c) => c.badge) ?? competitions[0];
+const liveList = active.filter((c) => !isComingSoon(c));
+const featured = prelaunch ? undefined : liveList.find((c) => c.badge) ?? liveList[0];
+const doneHero = !prelaunch && !featured ? latestFinished(competitions) : undefined;
+const doneLine = doneHero ? (winnerLine(doneHero) ?? (doneHero.result
+  ? `Drawn live ${ukDay(doneHero.result.drawnAt ?? doneHero.drawAt)}.`
+  : `Entries closed. The winner will be drawn live${doneHero.drawAt ? ` on ${ukDayTime(doneHero.drawAt)}` : ''} on ${ch.where}.`)) : '';
+const doneSold = doneHero ? `${doneHero.ticketsSold.toLocaleString('en-GB')} ${doneHero.ticketPrice === 0 ? 'entries' : 'tickets'} sold` : '';
 const allowance = featured && featured.ticketPrice > 0 ? await getAllowance(Astro.cookies, featured) : null;
 if (allowance) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const latestWinner = winners[0];
@@ -48,6 +59,25 @@ const drawDay = featured ? new Date(featured.drawAt).toLocaleDateString('en-GB',
   <Ticker messages={settings.bannerMessages} />
 
   {prelaunch ? <LaunchHero teaser={prelaunch} headline={headline} /> : null}
+
+  {doneHero ? (
+    <section class="hero hero--done">
+      {doneHero.images[0] ? <img src={doneHero.images[0].src} alt={doneHero.images[0].alt} class="hero-img" fetchpriority="high" decoding="async" /> : null}
+      <div class="hero-shade"></div>
+      <div class="container hero-inner">
+        <div class="hero-copy hero-anim">
+          <span class="chip chip--line hero-chip"><span class="dot"></span>{finishedLabel(doneHero)}</span>
+          <div class="stack" style="gap: 6px">
+            <span class="kicker">Latest result</span>
+            <h1 class="display display--xl">{doneHero.title}</h1>
+          </div>
+          <p class="lead hero-lead" data-winner>{doneLine}</p>
+          <div class="hero-facts"><strong>{doneSold}</strong><span>{ch.drawnLive}</span></div>
+          <div class="row" style="gap: 12px"><a href={`/competitions/${doneHero.slug}#result`} class="btn">{doneHero.result ? 'See the result' : 'Competition details'}</a>{doneHero.result ? <a href={`/verify/${doneHero.result.drawId}`} class="btn btn--outline">Verify this draw</a> : null}</div>
+        </div>
+      </div>
+    </section>
+  ) : null}
 
   {featured ? (
     <section class="hero">
@@ -105,7 +135,7 @@ const drawDay = featured ? new Date(featured.drawAt).toLocaleDateString('en-GB',
   <section class="section section--alt">
     <div class="container">
       <div class="section-head" data-reveal>
-        <div class="stack"><span class="eyebrow">{prelaunch ? 'Coming soon' : 'Live competitions'}</span><h2 class="display display--m">{prelaunch ? 'First up' : 'Pick your prize'}</h2></div>
+        <div class="stack"><span class="eyebrow">{prelaunch ? 'Coming soon' : active.length ? 'Live competitions' : 'Recently drawn'}</span><h2 class="display display--m">{prelaunch ? 'First up' : active.length ? 'Pick your prize' : 'The results'}</h2></div>
         <a href="/competitions" class="link-caps">View all competitions →</a>
       </div>
       <div class="grid grid--cards cards" data-reveal-group>
@@ -181,6 +211,14 @@ const drawDay = featured ? new Date(featured.drawAt).toLocaleDateString('en-GB',
         {prelaunch.image ? <img src={prelaunch.image.src} alt="" width="64" height="48" class="sb-img" /> : null}
         <div class="stack sb-text"><strong>{prelaunch.title}</strong>{launchCd ? <span class="small muted num">{launchCd.label} <span data-countdown={launchCd.at} data-countdown-text>{countdownParts(launchCd.at).text}</span></span> : <span class="small muted">Coming soon</span>}</div>
         <div class="sb-btns"><a href="#first-access" class="btn">Get first access</a></div>
+      </div>
+    </div>
+  ) : doneHero ? (
+    <div class="sticky-bar" slot="after">
+      <div class="container">
+        {doneHero.images[0] ? <img src={thumb(doneHero.images[0].src)} alt="" width="64" height="48" class="sb-img" /> : null}
+        <div class="stack sb-text"><strong>{doneHero.title}</strong><span class="small muted num">{finishedLabel(doneHero)} · {doneSold}</span></div>
+        <div class="sb-btns"><a href={`/competitions/${doneHero.slug}#result`} class="btn">{doneHero.result ? 'Drawn · see the result' : 'Entries closed'}</a></div>
       </div>
     </div>
   ) : featured ? (

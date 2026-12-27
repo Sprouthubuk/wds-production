@@ -55,6 +55,9 @@ class CompetitionResource extends JsonResource
             // Published on the Verity draw engine: the draw is locked in (null = still a draft).
             'verityRef' => $this->verity_ref,
             'publishedAt' => $this->published_at?->toIso8601String(),
+            // Closed or drawn, with the result published: the draw, its verify page and the announced winner
+            // ("First I." and ticket). null otherwise (live, coming soon, or not published yet).
+            'result' => \App\Services\PublicResult::forCompetition($this->resource),
             // A draft seen through a preview link: shown as live, but entries are refused server-side.
             'preview' => (bool) ($this->resource->previewing ?? false),
         ];

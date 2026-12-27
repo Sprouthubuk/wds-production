@@ -11,6 +11,7 @@ use App\Models\Competition;
 use App\Models\Draw;
 use App\Models\PreviewLink;
 use App\Models\Winner;
+use App\Services\PublicResult;
 use App\Services\Draws\VerityDrawEngine;
 use Illuminate\Http\Request;
 
@@ -176,7 +177,7 @@ class PublicController extends Controller
             'competition' => $d->competition->title,
             'drawAt' => $d->drawn_at?->toIso8601String() ?? '',
             // The current winner only once announced: a redraw's winner is held until "Reveal redraw winner".
-            'winningTicket' => ($w = self::announcedWinner($d)) ? $d->winningTicket?->display($d->competition->total_tickets) : null,
+            'winningTicket' => ($w = PublicResult::announcedWinner($d)) ? $d->winningTicket?->display($d->competition->total_tickets) : null,
             'winner' => $w?->display_name,
             'certificateUrl' => route('draws.certificate', $d),
             'verifyUrl' => config('raffle.draws.verify_page').'/'.$d->id,
@@ -186,7 +187,7 @@ class PublicController extends Controller
             'externalKind' => ($d->method ?? 'verity') === 'external' ? ($d->competition->drawsPhysically() ? 'physical' : 'rng') : null,
             // No current winner: the winner was forfeited and a redraw is waiting for its drand round, or
             // no redraw was possible and the prize went unawarded.
-            'note' => $w ? null : ($d->winning_ticket_id || self::redrawPending($d) ? 'Redraw pending' : 'Prize unawarded'),
+            'note' => $w ? null : PublicResult::note($d),
             'redraws' => (int) Winner::where('draw_id', $d->id)->whereNotNull('redraw_number')->count(),
         ]);
 
@@ -227,20 +228,6 @@ class PublicController extends Controller
         }
 
         return response()->json(['data' => ['id' => $draw->id, 'reference' => $draw->verity_ref, 'verifyUrl' => config('raffle.draws.verify_page').'/'.$draw->id]]);
-    }
-
-    private static function announcedWinner(Draw $draw): ?Winner
-    {
-        return $draw->winning_ticket_id
-            ? Winner::where('draw_id', $draw->id)->where('ticket_id', $draw->winning_ticket_id)->whereNull('forfeited_at')->whereNotNull('announced_at')->first()
-            : null;
-    }
-
-    private static function redrawPending(Draw $draw): bool
-    {
-        $vcId = \Sprouthub\Verity\Models\Competition::where('ref', $draw->verity_ref)->value('id');
-
-        return $vcId && \Sprouthub\Verity\Models\Redraw::where('competition_id', $vcId)->where('status', 'scheduled')->exists();
     }
 
     public function settings()
