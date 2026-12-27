@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property \Illuminate\Support\Carbon|null $drawn_at
+ * @property \Illuminate\Support\Carbon|null $published_at
+ */
 class Draw extends Model
 {
     /**
